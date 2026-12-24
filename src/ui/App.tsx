@@ -3,6 +3,7 @@ import { COMPANY_NAME } from '../domain/constants';
 import { parsePath, type Route, type Router } from '../router';
 import type { DemoStore } from '../storage/store';
 import { AppContext, type AppContextValue, type EstimateDraft } from './context';
+import { ignoreHeldEnter } from './heldKey';
 import { CustomerFormPage } from './pages/CustomerFormPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { DataPage } from './pages/DataPage';
@@ -181,7 +182,7 @@ export function App({ store, router }: { store: DemoStore; router: Router }) {
 
   return (
     <AppContext value={context}>
-      <div className={layoutClassOf(route.page)}>
+      <div className={layoutClassOf(route.page)} onKeyDown={ignoreHeldEnter}>
         <button
           type="button"
           className="btn skip"
