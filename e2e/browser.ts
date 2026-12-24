@@ -135,6 +135,30 @@ export function announcementOf(page: Page): Promise<string> {
   return page.locator('p[role=status]').innerText();
 }
 
+/** 知らせの全体が、画面を送らずに見えるか。帯や下のナビに隠れていないことも見る。 */
+export async function isNoticeInView(page: Page): Promise<boolean> {
+  return page
+    .locator('.notices .note')
+    .first()
+    .evaluate((note) => {
+      const { top, bottom, left } = note.getBoundingClientRect();
+      return [top + 1, bottom - 1].every((y) =>
+        note.contains(document.elementFromPoint(left + 10, y)),
+      );
+    });
+}
+
+/** 保存しようとすると失敗するようにする。 */
+export async function blockSaving(page: Page) {
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => {
+      throw new DOMException('いっぱいです', 'QuotaExceededError');
+    };
+    Object.assign(window, { restoreSaving: () => (Storage.prototype.setItem = original) });
+  });
+}
+
 export async function noticesOf(page: Page): Promise<string> {
   return page.locator('.notices').innerText();
 }

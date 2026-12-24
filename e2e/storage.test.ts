@@ -2,6 +2,7 @@ import type { Page } from 'playwright-core';
 import { expect, test } from 'vitest';
 import {
   announcementOf,
+  blockSaving,
   noticesOf,
   openPage,
   pathOf,
@@ -17,16 +18,6 @@ const NOT_SAVED = '保存できませんでした。この画面を閉じると�
 const LOAD_FAILED = '保存されていたデータを読み込めなかったため、最初の状態で始めました';
 
 const headOf = (page: Page) => page.locator('.head').innerText();
-
-async function blockSaving(page: Page) {
-  await page.evaluate(() => {
-    const original = Storage.prototype.setItem;
-    Storage.prototype.setItem = () => {
-      throw new DOMException('いっぱいです', 'QuotaExceededError');
-    };
-    Object.assign(window, { restoreSaving: () => (Storage.prototype.setItem = original) });
-  });
-}
 
 async function restoreSaving(page: Page) {
   await page.evaluate(() => {

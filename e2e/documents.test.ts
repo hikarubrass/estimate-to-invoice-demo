@@ -364,7 +364,7 @@ describe('U14 文字だけを大きくする', () => {
     [150, 2],
     [175, 2],
     [200, 2],
-  ])('U14 文字が %i%% のとき、ホームの早見は%i列になり、はみ出さない', async (percent, columns) => {
+  ])('U14 文字が%iパーセントのとき、ホームの早見は%i列になり、はみ出さない', async (percent, columns) => {
     const page = await openWithFontSize('/home', percent);
     const boxes = await page.locator('.peek button').evaluateAll((buttons) =>
       buttons.map((button) => ({
@@ -386,6 +386,57 @@ describe('U14 文字だけを大きくする', () => {
         .evaluateAll((labels) => labels.filter((label) => label.scrollWidth > label.clientWidth));
       expect(cut, path).toHaveLength(0);
     }
+  });
+});
+
+describe('U14 文字だけを大きくした入力欄', () => {
+  const enlarge = (page: Page, percent: number) =>
+    page.evaluate((size) => {
+      document.documentElement.style.fontSize = `${size}%`;
+    }, percent);
+
+  test.each([
+    [100, 1],
+    [130, 2],
+    [150, 2],
+  ])('U14 文字が%iパーセントのとき、予定の窓の時間は%i段に並び、はみ出さない', async (percent, rows) => {
+    const page = await openPage('/jobs/j13', { width: 360 });
+    await enlarge(page, percent);
+    await press(page, '予定を決める');
+    const boxes = await page.locator('dialog .span input').evaluateAll((inputs) =>
+      inputs.map((input) => {
+        const { top, right } = input.getBoundingClientRect();
+        return {
+          top,
+          isOutside: right > input.closest('form')!.getBoundingClientRect().right + 0.5,
+          isCut: input.scrollWidth > input.clientWidth,
+        };
+      }),
+    );
+    expect(new Set(boxes.map(({ top }) => top)).size).toBe(rows);
+    expect(boxes.some(({ isOutside, isCut }) => isOutside || isCut)).toBe(false);
+  });
+
+  test.each([100, 150])('U14 文字が%iパーセントでも、選ぶ前の言葉が切れない', async (percent) => {
+    /** 選ぶ欄の言葉の幅を、同じ書体で測って、欄の中の幅と比べる。 */
+    const shownIn = (page: Page, label: string | RegExp) =>
+      page.getByLabel(label).evaluate((element) => {
+        const select = element as HTMLSelectElement;
+        const style = getComputedStyle(select);
+        const pen = document.createElement('canvas').getContext('2d')!;
+        pen.font = style.font;
+        const text = select.selectedOptions[0]!.text;
+        const room =
+          select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        return { text, fits: pen.measureText(text).width <= room };
+      });
+    const form = await openPage('/jobs/new', { width: 360 });
+    await enlarge(form, percent);
+    expect(await shownIn(form, /^取引先\s*必須/)).toEqual({ text: '取引先を選ぶ', fits: true });
+    const detail = await openPage('/jobs/j13', { width: 360 });
+    await enlarge(detail, percent);
+    await press(detail, '予定を決める');
+    expect(await shownIn(detail, '担当者')).toEqual({ text: '担当者を選ぶ', fits: true });
   });
 });
 
