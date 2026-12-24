@@ -16,13 +16,33 @@ dialog form>p{margin-bottom:var(--s3)}
 .weeks{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s2);margin-bottom:var(--s4)}
 .slip.today>.cap{background:var(--ai);color:#fff}
 .form-foot{display:grid;gap:var(--s2)}
+.pair+.sub{margin-top:var(--s3)}
+.narrow{max-width:calc(640px + var(--s3)*2)}
+.next-do .big.long{font-size:var(--fs-xl)}
+.next-do .btn+.btn{margin-top:var(--s2)}
+.next-do.fin{flex-wrap:wrap}
 
 @media screen and (min-width:720px){
   .form-foot{grid-template-columns:280px 160px}
   .weeks{max-width:480px}
 }
 
+/* 文字を大きくする設定。大きさの決まった絵と印の中の文字は、枠を超えない所で止める */
+.copy{font-size:13px}
+.row .when{flex-wrap:wrap}
+@media screen and (max-width:719px){
+  .top h1{font-size:min(var(--fs-2xl),10vw)}
+  .stamps .l,.stamps .s{font-size:min(var(--fs-s),4.2vw)}
+}
+/* 早見の4つが1行に入らないときは、2列にする */
+@media screen and (max-width:999px){
+  .peek{grid-template-columns:repeat(auto-fit,minmax(clamp(25% - 1px,(17rem - 100%)*999,50% - 1px),1fr));gap:1px;background:var(--rule-strong)}
+  .peek li{border:0;background:var(--paper)}
+}
+
 @media print{
+  /* 合計欄だけが次のページに送られると、中身のない表に見える。最後の明細も一緒に送る */
+  .sheet .item:nth-last-child(2){break-after:avoid}
   .skip,.notices,.vh,.head .btn,.sum-bar{display:none}
   /* 書類は表の見出しに同じ言葉が入る。ほかの画面を印刷したときは、帯を残す */
   .band{display:block;padding:0;background:none;color:#000}
