@@ -1,10 +1,12 @@
 import type { Page } from 'playwright-core';
 import { expect, test } from 'vitest';
 import {
+  announcementOf,
   noticesOf,
   openPage,
   pathOf,
   press,
+  pressNext,
   readStored,
   setToday,
   STORAGE_KEY,
@@ -116,9 +118,10 @@ test('P06 保存できなくても入力は残り、次に保存できたとき�
   await press(page, '見積を保存');
   await expect.poll(() => noticesOf(page)).toContain(NOT_SAVED);
   expect(await headOf(page)).toContain('A-0016');
+  expect(await announcementOf(page)).toBe(NOT_SAVED);
 
   await restoreSaving(page);
-  await press(page, 'お客様に見積を伝えた');
+  await pressNext(page, 'お客様に見積を伝えた');
   await expect.poll(() => noticesOf(page)).not.toContain(NOT_SAVED);
   expect((await readStored(page)).jobs.at(-1)).toMatchObject({
     no: 'A-0016',
@@ -131,7 +134,7 @@ test('P07 別のタブで進めると、こちらの一覧と詳細も変わる'
   const list = await openInSameBrowser(detail, '/jobs?status=ordered');
   const other = await openInSameBrowser(detail, '/jobs/j15');
   await press(other, 'お客様に見積を伝えた');
-  await press(other, '受注にする');
+  await pressNext(other, '受注にする');
   await expect.poll(() => detail.locator('.next-do').innerText()).toContain('予定を決める');
   await expect.poll(() => list.locator('.row').count()).toBe(6);
 });
@@ -185,11 +188,11 @@ test('P11 保存に失敗したタブは、別のタブの内容を上書きし�
   await blockSaving(failed);
   await press(failed, 'お客様に見積を伝えた');
   await expect.poll(() => noticesOf(failed)).toContain(NOT_SAVED);
-  await press(other, '受注にする');
+  await pressNext(other, '受注にする');
   await expect.poll(async () => (await readStored(other)).jobs[13]?.orderedOn).toBe('2027-01-15');
 
   await restoreSaving(failed);
-  await press(failed, '受注にする');
+  await pressNext(failed, '受注にする');
   await expect.poll(() => noticesOf(failed)).toContain(CONFLICT);
   const saved = await readStored(failed);
   expect([saved.jobs[13]?.orderedOn, saved.jobs[14]?.sentOn]).toEqual(['2027-01-15', null]);
@@ -198,4 +201,93 @@ test('P11 保存に失敗したタブは、別のタブの内容を上書きし�
   await press(failed, 'お客様に見積を伝えた');
   await expect.poll(async () => (await readStored(failed)).jobs[14]?.sentOn).toBe('2027-01-15');
   expect(await noticesOf(failed)).toBe('');
+});
+
+test('P06 続けて保存に失敗したときも、毎回そのことを読み上げる', async () => {
+  const page = await openPage('/jobs/j15');
+  await press(page, 'お客様に見積を伝えた');
+  await expect.poll(() => announcementOf(page)).toBe('見積中。変更を保存しました');
+  await blockSaving(page);
+  // 同じ文でも読み直されるように、知らせるたびに中身を入れ替える。
+  const spokenElement = () => page.locator('p[role=status] span').elementHandle();
+
+  await pressNext(page, '受注にする');
+  await expect.poll(() => announcementOf(page)).toBe(NOT_SAVED);
+  const first = await spokenElement();
+  await press(page, '見積中に戻す');
+  await press(page, '見積中に戻す');
+  await page.locator('dialog').waitFor({ state: 'detached' });
+  expect(await announcementOf(page)).toBe(NOT_SAVED);
+  expect(await first!.evaluate((element) => element.isConnected)).toBe(false);
+
+  await page.getByRole('link', { name: '取引先', exact: true }).click();
+  await page.getByRole('link', { name: '取引先を登録' }).click();
+  await page.getByLabel('名前').fill('テスト商店');
+  await press(page, '取引先を登録');
+  await expect.poll(() => pathOf(page)).toBe('/customers');
+  expect(await announcementOf(page)).toBe(NOT_SAVED);
+});
+
+/** 別のタブで1回保存して、いま開いている画面を古くする。 */
+async function saveInAnotherTab(page: Page) {
+  const other = await openInSameBrowser(page, '/jobs/j15');
+  await press(other, 'お客様に見積を伝えた');
+  await expect.poll(async () => (await readStored(other)).jobs[14]?.sentOn).toBe('2027-01-15');
+}
+
+test('P08 取引先の編集でも、後の保存を止める', async () => {
+  const page = await openPage('/customers/c1');
+  await page.getByLabel('名前').fill('後から直した名前');
+  await saveInAnotherTab(page);
+  await press(page, '変更を保存');
+  await expect.poll(() => noticesOf(page)).toContain(CONFLICT);
+  expect(await page.getByLabel('名前').inputValue()).toBe('後から直した名前');
+  expect((await readStored(page)).customers[0]?.name).toBe('ホシナギ歯科医院');
+});
+
+test('P08 新しい見積でも、後の保存を止める', async () => {
+  const page = await openPage('/jobs/new');
+  await page.getByLabel(/^取引先\s*必須/).selectOption({ index: 1 });
+  await saveInAnotherTab(page);
+  await press(page, '見積を保存');
+  await expect.poll(() => noticesOf(page)).toContain(CONFLICT);
+  expect((await readStored(page)).jobs).toHaveLength(15);
+});
+
+test('P08 見積の途中で取引先を登録しても、その前の別のタブの変更を見逃さない', async () => {
+  const page = await openPage('/jobs/new');
+  await page.getByLabel(/^件名\s*必須/).fill('書きかけの見積');
+  await saveInAnotherTab(page);
+  await page.getByRole('link', { name: '新しい取引先を登録' }).click();
+  await page.getByLabel('名前').fill('テスト商店');
+  await press(page, '取引先を登録');
+  await expect.poll(() => pathOf(page)).toBe('/jobs/new');
+  await press(page, '見積を保存');
+  await expect.poll(() => noticesOf(page)).toContain(CONFLICT);
+  expect((await readStored(page)).jobs).toHaveLength(15);
+});
+
+test.each([
+  ['正しい入力', '15:00', 'takahashi'],
+  ['担当者が空', '15:00', ''],
+  ['ほかの予定と重なる入力', '09:00', 'sato'],
+])('P12 予定の窓を開いたまま別のタブで戻すと、%sでも行き違いを知らせる', async (_, start, staff) => {
+  const page = await openPage('/jobs/j13');
+  await press(page, '予定を決める');
+  const dialog = page.locator('dialog');
+  await dialog.getByLabel('始まり').fill(start);
+  await dialog.getByLabel('担当者').selectOption(staff);
+  const other = await openInSameBrowser(page, '/jobs/j13');
+  await press(other, '見積中に戻す');
+  await press(other, '見積中に戻す');
+  await expect.poll(async () => (await readStored(other)).jobs[12]?.orderedOn).toBeNull();
+
+  await press(page, '予定を決める');
+  await expect.poll(() => dialog.innerText()).toContain(CONFLICT);
+  expect(await dialog.locator('.err, .note.care').count()).toBe(0);
+  expect(await dialog.innerText()).not.toContain('いまの状態では、この操作はできません');
+  expect((await readStored(page)).jobs[12]?.schedule).toBeNull();
+  await press(page, '最新を読み込む');
+  await dialog.waitFor({ state: 'detached' });
+  expect(await page.locator('.next-do').innerText()).toContain('受注にする');
 });

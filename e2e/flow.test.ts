@@ -1,6 +1,16 @@
 import type { Page } from 'playwright-core';
 import { describe, expect, test } from 'vitest';
-import { focusedText, noticesOf, openPage, pathOf, press, readStored } from './browser';
+import {
+  announcementOf,
+  focusedText,
+  noticesOf,
+  openPage,
+  pathOf,
+  press,
+  pressNext,
+  readStored,
+  urlOf,
+} from './browser';
 
 async function expectNextAction(page: Page, label: string) {
   const mainButtons = page.locator('main .btn.main').filter({ visible: true });
@@ -9,7 +19,7 @@ async function expectNextAction(page: Page, label: string) {
 
 /** 入力の窓の題と主ボタンが、開いたボタンと同じ言葉か確かめる。 */
 async function openDialog(page: Page, label: string) {
-  await press(page, label);
+  await pressNext(page, label);
   const dialog = page.locator('dialog');
   expect(await dialog.locator('h2').innerText()).toBe(label);
   expect(await dialog.locator('button[type=submit]').innerText()).toBe(label);
@@ -17,7 +27,7 @@ async function openDialog(page: Page, label: string) {
 }
 
 async function submitDialog(page: Page) {
-  await page.locator('dialog button[type=submit]').click();
+  await press(page, await page.locator('dialog button[type=submit]').innerText());
 }
 
 const cellsOf = (page: Page) => page.locator('.sheet .item').allInnerTexts();
@@ -39,9 +49,9 @@ describe.each([360, 1280])('幅 %ipx', (width) => {
     expect(await page.locator('.total .g .num').innerText()).toBe('43,450円');
 
     await expectNextAction(page, 'お客様に見積を伝えた');
-    await press(page, 'お客様に見積を伝えた');
+    await pressNext(page, 'お客様に見積を伝えた');
     await expectNextAction(page, '受注にする');
-    await press(page, '受注にする');
+    await pressNext(page, '受注にする');
 
     await expectNextAction(page, '予定を決める');
     expect(await page.getByRole('button', { name: '作業済みにする' }).count()).toBe(0);
@@ -56,7 +66,7 @@ describe.each([360, 1280])('幅 %ipx', (width) => {
     await submitDialog(page);
 
     await expectNextAction(page, '請求書を作る');
-    await page.getByRole('link', { name: '納品書を見る' }).click();
+    await page.locator('.next-do').getByRole('link', { name: '納品書を見る' }).click();
     const delivered = await cellsOf(page);
     expect(await page.locator('.sheet').innerText()).toContain('D-0016');
     expect(await page.locator('.due .num').innerText()).toBe('43,450円');
@@ -65,7 +75,7 @@ describe.each([360, 1280])('幅 %ipx', (width) => {
     await openDialog(page, '請求書を作る');
     await submitDialog(page);
     await expectNextAction(page, '入金済みにする');
-    await page.getByRole('link', { name: '請求書を見る' }).click();
+    await page.locator('.next-do').getByRole('link', { name: '請求書を見る' }).click();
     const sheet = await page.locator('.sheet').innerText();
     for (const text of ['S-0005', 'ホシナギ歯科医院 御中', '2027年2月28日', '10%対象 小計']) {
       expect(sheet).toContain(text);
@@ -77,7 +87,7 @@ describe.each([360, 1280])('幅 %ipx', (width) => {
 
     await openDialog(page, '入金済みにする');
     await submitDialog(page);
-    await expect.poll(() => page.locator('.next-do').innerText()).toBe('入金まで完了しました');
+    await expect.poll(() => page.locator('.next-do p').innerText()).toBe('入金まで完了しました');
     expect((await readStored(page)).jobs.at(-1)?.paidOn).toBe('2027-01-15');
   });
 });
@@ -191,4 +201,242 @@ test('J11 予定が重なったら、時間を直すか、このまま登録す�
   await press(page, 'このまま登録する');
   await expectNextAction(page, '作業済みにする');
   expect((await readStored(page)).jobs[12]?.schedule?.staffId).toBe('sato');
+});
+
+describe('J12 2度押し', () => {
+  /** 1回目で画面が変わるので、名前では探さずに同じ場所を2回押す。 */
+  async function clickTwice(page: Page, label: string, interval: number) {
+    const button = page.getByRole('button', { name: label, exact: true }).filter({ visible: true });
+    const { x, y, width, height } = (await button.first().boundingBox())!;
+    const [left, top] = [x + width / 2, y + height / 2];
+    await page.mouse.click(left, top);
+    await page.waitForTimeout(interval);
+    await page.mouse.click(left, top);
+    await page.waitForTimeout(100);
+  }
+
+  test.each([0, 150, 300])('J12 %iミリ秒の間をあけて押しても、1段だけ進む', async (interval) => {
+    const page = await openPage('/jobs/j15', { width: 360 });
+    await clickTwice(page, 'お客様に見積を伝えた', interval);
+    expect((await readStored(page)).jobs[14]).toMatchObject({
+      sentOn: '2027-01-15',
+      orderedOn: null,
+    });
+    await page.waitForTimeout(600);
+    await clickTwice(page, '受注にする', interval);
+    expect(await page.locator('dialog').count()).toBe(0);
+    expect((await readStored(page)).jobs[14]?.orderedOn).toBe('2027-01-15');
+    await pressNext(page, '予定を決める');
+    await page.locator('dialog').waitFor();
+  });
+
+  test('J12 「ほかの操作」の「受注にする」でも、次の窓は開かない', async () => {
+    const page = await openPage('/jobs/j15');
+    await press(page, '受注にする');
+    await press(page, '予定を決める');
+    expect(await page.locator('dialog').count()).toBe(0);
+  });
+
+  test('J12 「見積を保存」の2度押しで、案件は1件だけでき、段は進まない', async () => {
+    const page = await openPage('/jobs/new');
+    await page.getByLabel(/^取引先\s*必須/).selectOption({ index: 1 });
+    await press(page, '見積を保存');
+    await press(page, 'お客様に見積を伝えた');
+    const { jobs } = await readStored(page);
+    expect(jobs).toHaveLength(16);
+    expect(jobs.at(-1)?.sentOn).toBeNull();
+    await pressNext(page, 'お客様に見積を伝えた');
+    await expectNextAction(page, '受注にする');
+  });
+
+  test('J12 窓が開いた直後の主ボタンは受けず、窓の決定の2度押しでも次は開かない', async () => {
+    const page = await openPage('/jobs/j9');
+    await press(page, '作業済みにする');
+    const submit = page.locator('dialog button[type=submit]');
+    await submit.click();
+    await page.keyboard.press('Enter');
+    expect(await page.locator('dialog').isVisible()).toBe(true);
+    expect((await readStored(page)).jobs[8]?.completion).toBeNull();
+
+    await submitDialog(page);
+    await press(page, '請求書を作る');
+    expect(await page.locator('dialog').count()).toBe(0);
+    expect((await readStored(page)).jobs[8]?.completion?.on).toBe('2027-01-15');
+  });
+
+  test('J12 Enter の2度押しでも1段だけ進み、フォーカスは外れない', async () => {
+    const page = await openPage('/jobs/j15');
+    await page.locator('.next-do .btn.main').focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    expect((await readStored(page)).jobs[14]?.orderedOn).toBeNull();
+    const next = page.locator('.next-do .btn.main');
+    expect(await next.innerText()).toBe('受注にする');
+    expect(await next.isEnabled()).toBe(true);
+    expect(await next.evaluate((button) => button === document.activeElement)).toBe(true);
+  });
+});
+
+describe('J13 作った書類をすぐ開く', () => {
+  test.each([
+    ['j9', '作業済みにする', '納品書を見る', '/jobs/j9/delivery'],
+    ['j7', '請求書を作る', '請求書を見る', '/jobs/j7/invoice'],
+  ])('J13 %s を「%s」の直後に、画面を送らずに「%s」が見える', async (id, action, label, path) => {
+    const page = await openPage(`/jobs/${id}`, { width: 360 });
+    await press(page, action);
+    await submitDialog(page);
+    const link = page.locator('.next-do').getByRole('link', { name: label });
+    await link.waitFor();
+    const { top, bottom, navTop } = await link.evaluate((element) => ({
+      top: element.getBoundingClientRect().top,
+      bottom: element.getBoundingClientRect().bottom,
+      navTop: document.querySelector('.nav')!.getBoundingClientRect().top,
+    }));
+    expect(top).toBeGreaterThanOrEqual(0);
+    expect(bottom).toBeLessThanOrEqual(navTop);
+    await link.click();
+    await expect.poll(() => pathOf(page)).toBe(path);
+  });
+
+  test('J13 入金済みでも開ける。書類がない段では出さない', async () => {
+    const paid = await openPage('/jobs/j1');
+    await paid.locator('.next-do').getByRole('link', { name: '請求書を見る' }).click();
+    await expect.poll(() => pathOf(paid)).toBe('/jobs/j1/invoice');
+    for (const id of ['j15', 'j14', 'j13', 'j9']) {
+      const page = await openPage(`/jobs/${id}`);
+      expect(await page.locator('.next-do a').count()).toBe(0);
+    }
+  });
+});
+
+test('J07 取引先の名前か敬称を変えたときだけ、書類の宛名のことを知らせる', async () => {
+  const page = await openPage('/jobs/j7');
+  const notice = page.getByText('書類の宛名は、作業済みにしたときの名前です');
+  expect(await notice.count()).toBe(0);
+  const customerId = (await readStored(page)).jobs[6]!.customerId;
+
+  const customer = await openPage(`/customers/${customerId}`, { context: page.context() });
+  await customer.getByLabel('電話').fill('');
+  await press(customer, '変更を保存');
+  await expect.poll(() => pathOf(customer)).toBe('/customers');
+  expect(await notice.count()).toBe(0);
+
+  await customer.goto(urlOf(`/customers/${customerId}`));
+  await customer.getByLabel('名前').fill('新しい名前');
+  await press(customer, '変更を保存');
+  await expect
+    .poll(() => notice.innerText())
+    .toBe('書類の宛名は、作業済みにしたときの名前です（いまの取引先名: 新しい名前 御中）');
+});
+
+describe('L10 窓とブラウザの「戻る」', () => {
+  async function openFromList() {
+    const page = await openPage('/jobs');
+    await page.getByRole('link', { name: /A-0013/ }).click();
+    await press(page, '予定を決める');
+    await page.locator('dialog').waitFor();
+    return page;
+  }
+  const isClosed = (page: Page) => page.locator('dialog').waitFor({ state: 'detached' });
+  /** 足した履歴が取り除かれるのを待って、1回だけ戻る。 */
+  async function goBackOnce(page: Page) {
+    await page.waitForTimeout(200);
+    await page.goBack();
+  }
+
+  test('L10 「戻る」は窓だけを閉じ、何も保存しない。もう一度で一覧へ', async () => {
+    const page = await openFromList();
+    for (let times = 0; times < 2; times += 1) {
+      await page.locator('dialog').getByLabel('担当者').selectOption({ label: '高橋' });
+      await page.goBack();
+      await isClosed(page);
+      expect(pathOf(page)).toBe('/jobs/j13');
+      expect((await readStored(page)).jobs[12]?.schedule).toBeNull();
+      if (times === 0) await pressNext(page, '予定を決める');
+    }
+    await goBackOnce(page);
+    await expect.poll(() => pathOf(page)).toBe('/jobs');
+  });
+
+  test.each(['やめる', 'Esc', '決定', '最新を読み込む'])(
+    'L10 「%s」で閉じたあとは、1回の「戻る」で一覧へ',
+    async (way) => {
+      const page = await openFromList();
+      if (way === 'やめる') await press(page, 'やめる');
+      if (way === 'Esc') await page.keyboard.press('Escape');
+      if (way === '決定') {
+        await page.locator('dialog').getByLabel('担当者').selectOption({ label: '高橋' });
+        await submitDialog(page);
+      }
+      if (way === '最新を読み込む') {
+        const other = await openPage('/jobs/j15', { context: page.context() });
+        await press(other, 'お客様に見積を伝えた');
+        await page.waitForTimeout(200);
+        await press(page, '予定を決める');
+        await press(page, '最新を読み込む');
+      }
+      await isClosed(page);
+      expect(pathOf(page)).toBe('/jobs/j13');
+      await goBackOnce(page);
+      await expect.poll(() => pathOf(page)).toBe('/jobs');
+    },
+  );
+
+  test('L10 案件を消したあとに戻っても、消した案件の画面は出ない', async () => {
+    const page = await openPage('/home');
+    await page.getByRole('link', { name: '案件', exact: true }).click();
+    await page.getByRole('link', { name: /A-0015/ }).click();
+    await press(page, 'この案件を消す');
+    await submitDialog(page);
+    await expect.poll(() => pathOf(page)).toBe('/jobs');
+    for (const path of ['/jobs', '/home']) {
+      await goBackOnce(page);
+      await expect.poll(() => pathOf(page)).toBe(path);
+      expect(await page.locator('h1').innerText()).not.toBe('ページが見つかりません');
+    }
+  });
+
+  test('L10 書きかけの確認の窓も閉じ、入力は残る', async () => {
+    const page = await openPage('/jobs');
+    await page.getByRole('link', { name: '見積を作る' }).click();
+    const title = page.getByLabel(/^件名\s*必須/);
+    await title.fill('書きかけ');
+    await page.goBack();
+    await page.locator('dialog').waitFor();
+    await goBackOnce(page);
+    await isClosed(page);
+    expect(pathOf(page)).toBe('/jobs/new');
+    expect(await title.inputValue()).toBe('書きかけ');
+    await goBackOnce(page);
+    await press(page, '移動する');
+    await expect.poll(() => pathOf(page)).toBe('/jobs');
+  });
+
+  test('L10 データの画面の窓も、「戻る」で閉じる', async () => {
+    const page = await openPage('/home');
+    await page.getByRole('link', { name: 'データ' }).click();
+    await press(page, '最初の状態に戻す');
+    await page.goBack();
+    await isClosed(page);
+    expect(pathOf(page)).toBe('/data');
+  });
+});
+
+test('L12 請求日を変えると支払期限も動く。期限を直したあとは動かさない', async () => {
+  const page = await openPage('/jobs/j5');
+  await press(page, '請求書を作る');
+  const dialog = page.locator('dialog');
+  const dueOn = dialog.getByLabel('支払期限');
+  expect(await dueOn.inputValue()).toBe('2027-02-28');
+  await dialog.getByLabel('請求日').fill('2026-12-31');
+  expect(await dueOn.inputValue()).toBe('2027-01-31');
+  await dueOn.fill('2027-02-10');
+  await dialog.getByLabel('請求日').fill('2027-01-10');
+  expect(await dueOn.inputValue()).toBe('2027-02-10');
+});
+
+test('U06 状態を進めると、読み上げに知らせる', async () => {
+  const page = await openPage('/jobs/j14');
+  await press(page, '受注にする');
+  await expect.poll(() => announcementOf(page)).toBe('受注。変更を保存しました');
 });

@@ -117,7 +117,7 @@ describe('L03 まちがいの知らせ', () => {
     const page = await openPage(`/jobs/${id}`, { width: 360 });
     await press(page, label);
     for (const field of fields) await page.locator('dialog').getByLabel(field).fill('');
-    await page.locator('dialog button[type=submit]').click();
+    await press(page, label);
     expect(await errorsOf(page)).toEqual(messages);
     expect(await page.locator('dialog').isVisible()).toBe(true);
     const first = page.locator('dialog').getByLabel(fields[0]!);
@@ -294,7 +294,7 @@ test.each([
   expect(await page.locator('main').innerText()).toContain(due);
   await page.getByRole('link', { name: /設備点検.*支払期限/s }).click();
   expect(await page.locator('.next-do').innerText()).toContain(due.replace(' ', 'は'));
-  await page.getByRole('link', { name: '請求書を見る' }).click();
+  await page.locator('.next-do').getByRole('link', { name: '請求書を見る' }).click();
   expect(await page.locator('.sheet').innerText()).toContain(onSheet);
 });
 
@@ -326,4 +326,34 @@ test('P10 上限の件数でも動き、201件目は断る', async () => {
   await customer.getByLabel('名前').fill('101件目');
   await press(customer, '取引先を登録');
   await expect.poll(() => noticesOf(customer)).toContain(limit);
+});
+
+describe('L11 単価の桁区切り', () => {
+  test('L11 欄を離れたときだけ付ける。読み取れない値は、打ったまま残す', async () => {
+    const page = await openPage('/jobs/new');
+    const price = page.getByLabel('明細1の単価');
+    for (const [typed, shown] of [
+      ['3500', '3,500'],
+      ['３５００', '3,500'],
+      ['3,500', '3,500'],
+      ['', ''],
+      ['abc', 'abc'],
+      ['10000000', '10000000'],
+    ] as const) {
+      await price.fill(typed);
+      expect(await price.inputValue()).toBe(typed);
+      await price.blur();
+      expect(await price.inputValue()).toBe(shown);
+    }
+  });
+
+  test('L11 形が変わっただけなら、書きかけにしない', async () => {
+    const page = await openPage('/jobs/j15/edit');
+    const price = page.getByLabel('明細1の単価');
+    await price.focus();
+    await price.blur();
+    await price.fill('12000');
+    await page.getByRole('link', { name: '案件', exact: true }).click();
+    await expect.poll(() => pathOf(page)).toBe('/jobs');
+  });
 });

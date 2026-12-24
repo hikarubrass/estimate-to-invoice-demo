@@ -39,6 +39,11 @@ afterEach(async () => {
   expect(found).toEqual([]);
 });
 
+/** わざと起こしたエラーを、確かめの対象から外す。 */
+export function ignoreProblems(): void {
+  problems = [];
+}
+
 interface OpenOptions {
   width?: number;
   today?: string;
@@ -104,7 +109,14 @@ export async function readStored(page: Page): Promise<AppData> {
 export async function press(page: Page, name: string): Promise<void> {
   const dialogIsOpen = (await page.locator('dialog[open]').count()) > 0;
   const scope = dialogIsOpen ? page.locator('dialog[open]') : page.locator('body');
+  if (dialogIsOpen) await page.waitForTimeout(600);
   await scope.getByRole('button', { name, exact: true }).filter({ visible: true }).first().click();
+}
+
+/** 進めるボタンと窓の主ボタンは、直前の操作から約0.5秒は受けない。受けるようになってから押す。 */
+export async function pressNext(page: Page, name: string): Promise<void> {
+  await page.waitForTimeout(600);
+  await press(page, name);
 }
 
 export function pathOf(page: Page): string {
@@ -116,6 +128,11 @@ export function focusedText(page: Page): Promise<string> {
     const element = document.activeElement;
     return element?.getAttribute('aria-label') ?? element?.id ?? '';
   });
+}
+
+/** 読み上げだけに知らせる欄 */
+export function announcementOf(page: Page): Promise<string> {
+  return page.locator('p[role=status]').innerText();
 }
 
 export async function noticesOf(page: Page): Promise<string> {

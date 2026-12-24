@@ -2,7 +2,16 @@ import { readFile } from 'node:fs/promises';
 import type { Page } from 'playwright-core';
 import { describe, expect, test } from 'vitest';
 import type { AppData } from '../src/domain/types';
-import { focusedText, openPage, pathOf, press, readStored, urlOf } from './browser';
+import {
+  focusedText,
+  ignoreProblems,
+  noticesOf,
+  openPage,
+  pathOf,
+  press,
+  readStored,
+  urlOf,
+} from './browser';
 
 const ALL_PATHS = [
   '/',
@@ -96,6 +105,21 @@ describe('U03 印刷', () => {
     expect(await page.locator('.nav').isVisible()).toBe(false);
   });
 });
+
+test.each(['delivery', 'invoice'])(
+  'U03 %s の合計欄と断りは表の最後の行にあり、最後の明細と一緒に送られる',
+  async (kind) => {
+    const page = await openPage(`/jobs/j1/${kind}`);
+    await page.emulateMedia({ media: 'print' });
+    const sheet = page.locator('.sheet');
+    expect(await sheet.locator('tfoot').count()).toBe(0);
+    expect(await sheet.locator('table').evaluate((table) => table.nextSibling)).toBeNull();
+    const last = sheet.locator('tbody tr').last();
+    expect(await last.innerText()).toMatch(/合計[^]*この様式は見本です/);
+    const lastItem = sheet.locator('.item').last();
+    expect(await lastItem.evaluate((row) => getComputedStyle(row).breakAfter)).toBe('avoid');
+  },
+);
 
 test.each(['delivery', 'invoice'])(
   'U13 スマホの幅の %s も、表として読め、表の並びで印刷される',
@@ -267,4 +291,126 @@ test('U08 動きを減らす設定では、動きが止まる', async () => {
   expect(await moving()).toBeGreaterThan(0);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(await moving()).toBe(0);
+});
+
+describe('X10 公開の決めごと', () => {
+  test('X10 書き出した HTML に、CSP と noindex がある', async () => {
+    const page = await openPage('/');
+    const contentOf = (selector: string) => page.locator(selector).getAttribute('content');
+    expect(await contentOf('meta[name=robots]')).toContain('noindex');
+    expect(await contentOf('meta[http-equiv=Content-Security-Policy]')).toBe(
+      "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
+        "connect-src 'none'; base-uri 'none'; form-action 'none'",
+    );
+  });
+
+  test('X10 外への通信と、HTML に書いたスクリプトを止める', async () => {
+    const page = await openPage('/');
+    const stopped = await page.evaluate(async () => {
+      const directives: string[] = [];
+      document.addEventListener('securitypolicyviolation', (event) =>
+        directives.push(event.effectiveDirective),
+      );
+      await fetch('https://example.invalid/').catch(() => undefined);
+      const script = document.createElement('script');
+      script.textContent = 'document.title = "動いた"';
+      document.body.append(script);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return directives;
+    });
+    expect(stopped).toEqual(['connect-src', 'script-src-elem']);
+    expect(await page.title()).not.toBe('動いた');
+    ignoreProblems();
+  });
+
+  test('X10 どの画面にも、制作サンプルの表示がある', async () => {
+    const page = await openPage('/');
+    for (const path of [...ALL_PATHS, '/unknown']) {
+      await page.goto(urlOf(path));
+      const band = page.locator('.band');
+      expect(await band.isVisible()).toBe(true);
+      expect(await band.innerText()).toContain('制作サンプル・架空の会社です');
+    }
+  });
+
+  test('X10 入口と、入力・データの画面で、実在の情報を入れないように案内する', async () => {
+    const text = '実在の人や会社の情報は入れないでください';
+    const entry = await openPage('/');
+    expect(await entry.locator('main').innerText()).toContain(text);
+    for (const path of ['/customers/new', '/customers/c1', '/data']) {
+      const page = await openPage(path);
+      expect(await noticesOf(page)).toContain(
+        `${text}。入力はこのブラウザの中だけに保存されます。`,
+      );
+    }
+  });
+});
+
+describe('U14 文字だけを大きくする', () => {
+  async function openWithFontSize(path: string, percent: number) {
+    const page = await openPage(path, { width: 360 });
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = `${size}%`;
+    }, percent);
+    return page;
+  }
+  const overflowOf = (page: Page) =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+
+  test.each([
+    [100, 4],
+    [150, 2],
+    [175, 2],
+    [200, 2],
+  ])('U14 文字が %i%% のとき、ホームの早見は%i列になり、はみ出さない', async (percent, columns) => {
+    const page = await openWithFontSize('/home', percent);
+    const boxes = await page.locator('.peek button').evaluateAll((buttons) =>
+      buttons.map((button) => ({
+        top: Math.round(button.getBoundingClientRect().top),
+        isOverflowing: button.scrollWidth > button.clientWidth,
+      })),
+    );
+    expect(boxes.filter(({ top }) => top === boxes[0]!.top)).toHaveLength(columns);
+    expect(boxes.some(({ isOverflowing }) => isOverflowing)).toBe(false);
+    expect(await overflowOf(page)).toBe(0);
+  });
+
+  test('U14 150% で、どの画面もはみ出さない', async () => {
+    for (const path of ALL_PATHS) {
+      const page = await openWithFontSize(path, 150);
+      expect(await overflowOf(page), path).toBe(0);
+      const cut = await page
+        .locator('.stamps .l, .stamps .s')
+        .evaluateAll((labels) => labels.filter((label) => label.scrollWidth > label.clientWidth));
+      expect(cut, path).toHaveLength(0);
+    }
+  });
+});
+
+test('U01 上限の金額でも、「次にすること」からはみ出さない', async () => {
+  const data = await sampleData();
+  data.jobs[4]!.lines = Array.from({ length: 20 }, (_, index) => ({
+    id: `l${index + 1}`,
+    name: '点検',
+    quantity: 999,
+    unitPrice: 9_999_999,
+  }));
+  const page = await openPage('/jobs/j5', { width: 360, stored: JSON.stringify(data) });
+  const amount = page.locator('.next-do .big');
+  expect(await amount.innerText()).toBe('219,779,978,022円');
+  expect(await amount.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0);
+});
+
+test('U15 取引先の欄は、広い画面でも640pxまで', async () => {
+  for (const path of ['/customers/new', '/customers/c1']) {
+    const wide = await openPage(path);
+    const narrow = await openPage(path, { width: 360 });
+    for (const label of ['名前', '敬称', '担当者', '電話', '住所', 'メモ']) {
+      expect(Math.round((await wide.getByLabel(label).boundingBox())!.width)).toBe(640);
+      const { x, width } = (await narrow.getByLabel(label).boundingBox())!;
+      expect(x + width).toBeLessThanOrEqual(360);
+    }
+  }
 });
