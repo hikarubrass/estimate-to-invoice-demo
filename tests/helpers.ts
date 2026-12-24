@@ -27,17 +27,3 @@ export function jobOf(data: AppData, jobId: string): Job {
 export function jobInput(changes: Partial<JobInput> = {}): JobInput {
   return { ...newJobInput(), customerId: 'c1', ...changes };
 }
-
-/** 保存済みの案件を、そのまま入力の形に戻す。 */
-export function inputOf(job: Job): JobInput {
-  return {
-    customerId: job.customerId,
-    title: job.title,
-    note: job.note,
-    lines: job.lines.map((line) => ({
-      name: line.name,
-      quantity: String(line.quantity),
-      unitPrice: String(line.unitPrice),
-    })),
-  };
-}

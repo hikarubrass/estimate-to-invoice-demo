@@ -14,6 +14,7 @@ import {
   markSent,
   recordPayment,
   setSchedule,
+  toJobInput,
   undoCompletion,
   undoOrder,
   undoSent,
@@ -25,7 +26,7 @@ import { findOverlaps, overlapMessage } from '../src/domain/schedule';
 import { lockedReasonOf, nextActionOf, statusOf } from '../src/domain/status';
 import type { AppData } from '../src/domain/types';
 import { parseStoredData } from '../src/storage/validate';
-import { TODAY, inputOf, jobInput, jobOf, messagesOf, sampleData, valueOf } from './helpers';
+import { TODAY, jobInput, jobOf, messagesOf, sampleData, valueOf } from './helpers';
 
 // 見本の案件: 状態ごとに1件ずつ
 const PAID = 'j1';
@@ -41,7 +42,7 @@ const NOT_ALLOWED_NOW = 'いまの状態では、この操作はできません'
 const schedule = { date: TODAY, start: '15:00', end: '17:00', staffId: 'sato' };
 
 function withFreeLines(data: AppData, jobId: string): AppData {
-  const input = inputOf(jobOf(data, jobId));
+  const input = toJobInput(jobOf(data, jobId));
   const lines = input.lines.map((line) => ({ ...line, unitPrice: '0' }));
   return valueOf(updateJob(data, jobId, { ...input, lines })).data;
 }
@@ -186,7 +187,7 @@ describe('状態を戻す・直す・消す', () => {
   test('J05 直せる・消せるのは見積中と受注だけ', () => {
     const data = sampleData();
     for (const id of [NOT_SENT, WAITING, ORDERED]) {
-      expect(updateJob(data, id, inputOf(jobOf(data, id))).ok).toBe(true);
+      expect(updateJob(data, id, toJobInput(jobOf(data, id))).ok).toBe(true);
       const { jobs } = valueOf(deleteJob(data, id));
       expect(jobs).toHaveLength(14);
       expect(jobs.some((job) => job.id === id)).toBe(false);
@@ -194,14 +195,14 @@ describe('状態を戻す・直す・消す', () => {
     for (const id of [DONE, INVOICED, PAID]) {
       const reason = lockedReasonOf(jobOf(data, id));
       expect(reason).toContain('『受注に戻す』');
-      expect(messagesOf(updateJob(data, id, inputOf(jobOf(data, id))))).toEqual([reason]);
+      expect(messagesOf(updateJob(data, id, toJobInput(jobOf(data, id))))).toEqual([reason]);
       expect(messagesOf(deleteJob(data, id))).toEqual([reason]);
     }
   });
 
   test('J06 返事待ちの内容を変えると未提示に戻る。メモだけなら戻らない', () => {
     const data = sampleData();
-    const input = inputOf(jobOf(data, WAITING));
+    const input = toJobInput(jobOf(data, WAITING));
     const [first] = input.lines;
     const changes = [
       { customerId: 'c1' },

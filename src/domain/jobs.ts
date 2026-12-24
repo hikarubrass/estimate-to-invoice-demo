@@ -7,8 +7,8 @@ import {
   laterOf,
   oneYearAfter,
 } from './date';
-import { readDate, readText, readWholeNumber } from './input';
-import { totalsOf } from './money';
+import { parseWithin, readDate, readText, readWholeNumber, type NumberRule } from './input';
+import { totalsOf, type PricedLine } from './money';
 import { invoiceNo, jobIdOf, jobNo } from './numbering';
 import { failure, refuse, success } from './result';
 import { lockedReasonOf, statusOf } from './status';
@@ -39,6 +39,17 @@ const NOT_FOUND = 'この案件は見つかりません';
 const NOT_ALLOWED_NOW = 'いまの状態では、この操作はできません';
 const NO_AMOUNT = '合計が0円のため進めません。見積の単価を確かめてください';
 
+const QUANTITY: NumberRule = {
+  min: 1,
+  max: LIMITS.quantity,
+  message: '数量は1〜999の整数で入力してください',
+};
+const UNIT_PRICE: NumberRule = {
+  min: 0,
+  max: LIMITS.unitPrice,
+  message: '単価は0〜9,999,999円の整数で入力してください',
+};
+
 /** 取引先を選ぶだけで保存できる、見積の初期値 */
 export function newJobInput(): JobInput {
   return {
@@ -47,6 +58,27 @@ export function newJobInput(): JobInput {
     note: '',
     lines: [{ name: 'エアコン清掃（壁掛け）', quantity: '1', unitPrice: '12,000' }],
   };
+}
+
+/** 保存済みの見積を、入力の形に戻す。 */
+export function toJobInput({ customerId, title, note, lines }: Job): JobInput {
+  return {
+    customerId,
+    title,
+    note,
+    lines: lines.map((line) => ({
+      name: line.name,
+      quantity: String(line.quantity),
+      unitPrice: line.unitPrice.toLocaleString('ja-JP'),
+    })),
+  };
+}
+
+/** 入力中の明細の数量と単価。まちがいがあるあいだは null。 */
+export function pricedLineOf(line: LineInput): PricedLine | null {
+  const quantity = parseWithin(line.quantity, QUANTITY);
+  const unitPrice = parseWithin(line.unitPrice, UNIT_PRICE);
+  return quantity === null || unitPrice === null ? null : { quantity, unitPrice };
 }
 
 export function findJob(data: AppData, jobId: string): Job | undefined {
@@ -67,18 +99,8 @@ function readLines(errors: FieldError[], inputs: LineInput[]): EstimateLine[] {
       max: LIMITS.lineName,
       required: true,
     }),
-    quantity: readWholeNumber(errors, line.quantity, {
-      field: `lines.${index}.quantity`,
-      min: 1,
-      max: LIMITS.quantity,
-      message: '数量は1〜999の整数で入力してください',
-    }),
-    unitPrice: readWholeNumber(errors, line.unitPrice, {
-      field: `lines.${index}.unitPrice`,
-      min: 0,
-      max: LIMITS.unitPrice,
-      message: '単価は0〜9,999,999円の整数で入力してください',
-    }),
+    quantity: readWholeNumber(errors, line.quantity, `lines.${index}.quantity`, QUANTITY),
+    unitPrice: readWholeNumber(errors, line.unitPrice, `lines.${index}.unitPrice`, UNIT_PRICE),
   }));
 }
 

@@ -1,6 +1,6 @@
 import { daysBetween } from './date';
 import { totalsOf } from './money';
-import { jobsOn } from './schedule';
+import { jobsOn, type ScheduledJob } from './schedule';
 import { STATUSES, statusOf, type JobStatus } from './status';
 import { normalizeForSearch } from './text';
 import type { AppData, IsoDate, Job } from './types';
@@ -12,7 +12,7 @@ export interface JobGroup {
 }
 
 export interface Overview {
-  todaysWork: Job[];
+  todaysWork: ScheduledJob[];
   awaitingReply: JobGroup;
   notInvoiced: JobGroup;
   awaitingPayment: JobGroup;

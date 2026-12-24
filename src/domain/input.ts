@@ -32,20 +32,26 @@ export function parseWholeNumber(raw: string): number | null {
   return /^(\d+|\d{1,3}(,\d{3})+)$/.test(text) ? Number(text.replaceAll(',', '')) : null;
 }
 
-interface NumberRule {
-  field: string;
+export interface NumberRule {
   min: number;
   max: number;
   message: string;
 }
 
-export function readWholeNumber(errors: FieldError[], raw: string, rule: NumberRule): number {
+export function parseWithin(raw: string, { min, max }: NumberRule): number | null {
   const value = parseWholeNumber(raw);
-  if (value === null || value < rule.min || value > rule.max) {
-    errors.push({ field: rule.field, message: rule.message });
-    return rule.min;
-  }
-  return value;
+  return value !== null && value >= min && value <= max ? value : null;
+}
+
+export function readWholeNumber(
+  errors: FieldError[],
+  raw: string,
+  field: string,
+  rule: NumberRule,
+): number {
+  const value = parseWithin(raw, rule);
+  if (value === null) errors.push({ field, message: rule.message });
+  return value ?? rule.min;
 }
 
 interface DateRule {

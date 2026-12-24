@@ -267,3 +267,15 @@ test('P10 上限の件数でも、読み書きに時間がかからない', () =
   expect(open().getSnapshot().data.jobs).toHaveLength(200);
   expect(performance.now() - startedAt).toBeLessThan(500);
 });
+
+test('P08 行き違いがあるときは、操作の結果より先に知らせる', () => {
+  const [first, second] = [open(), open()];
+  const openedAt = second.getSnapshot().baseRevision;
+  first.apply((data, today) => markSent(data, 'j15', today));
+  second.receiveExternalChange();
+
+  const send = (at?: number) =>
+    second.apply((data, today) => markSent(data, 'j15', today), at).kind;
+  expect(send(openedAt)).toBe('conflict');
+  expect(send()).toBe('refused');
+});

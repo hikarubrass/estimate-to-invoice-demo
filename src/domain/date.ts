@@ -68,6 +68,20 @@ export function formatDate(date: IsoDate, today: IsoDate): string {
   return year === partsOf(today).year ? `${month}月${day}日` : formatLongDate(date);
 }
 
+function weekdayOf(date: IsoDate): number {
+  return new Date(toUtc(date)).getUTCDay();
+}
+
+/** `12月24日（木）` */
+export function formatDateWithWeekday(date: IsoDate, today: IsoDate): string {
+  return `${formatDate(date, today)}（${'日月火水木金土'[weekdayOf(date)]}）`;
+}
+
+/** その日を含む週の、月曜日 */
+export function mondayOf(date: IsoDate): IsoDate {
+  return addDays(date, -((weekdayOf(date) + 6) % 7));
+}
+
 export function isQuarterHour(time: TimeOfDay): boolean {
   return /^([01]\d|2[0-3]):(00|15|30|45)$/.test(time);
 }

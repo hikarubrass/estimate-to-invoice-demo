@@ -4,8 +4,10 @@ import {
   daysBetween,
   endOfNextMonth,
   formatDate,
+  formatDateWithWeekday,
   formatLongDate,
   isIsoDate,
+  mondayOf,
   oneYearAfter,
   todayOf,
 } from '../src/domain/date';
@@ -72,4 +74,12 @@ test('J08 ない日付や違う形は、日付として扱わない', () => {
   for (const value of ['', '2027-02-29', '2027-13-01', '2027-1-1', '12027-01-01', 'abc']) {
     expect(isIsoDate(value)).toBe(false);
   }
+});
+
+test('L06 週は月曜始まり', () => {
+  expect(formatDateWithWeekday('2027-01-15', '2027-01-15')).toBe('1月15日（金）');
+  expect(mondayOf('2027-01-15')).toBe('2027-01-11');
+  expect(mondayOf('2027-01-11')).toBe('2027-01-11');
+  expect(mondayOf('2027-01-17')).toBe('2027-01-11');
+  expect(mondayOf('2027-01-01')).toBe('2026-12-28');
 });

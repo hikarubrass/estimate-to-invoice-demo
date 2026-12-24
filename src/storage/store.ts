@@ -1,6 +1,6 @@
 import { todayOf } from '../domain/date';
 import { createSampleData } from '../domain/sample';
-import type { AppData, IsoDate } from '../domain/types';
+import type { AppData, FieldError, IsoDate, Result } from '../domain/types';
 import { parseStoredData } from './validate';
 
 export const STORAGE_KEY = 'estimate-to-invoice-demo';
@@ -27,6 +27,11 @@ export interface Snapshot {
 }
 
 export type SaveResult = 'saved' | 'unsaved' | 'conflict';
+
+/** 操作できなかった理由。`conflict` は、別のタブとの行き違い。 */
+export type Problem = { kind: 'refused'; errors: FieldError[] } | { kind: 'conflict' };
+
+export type ApplyResult<T> = { kind: 'done'; value: T } | Problem;
 
 type Stored =
   | { kind: 'data'; data: AppData }
@@ -80,6 +85,27 @@ export class DemoStore {
       return 'conflict';
     }
     return this.#write(data, baseRevision + 1, stored.kind !== 'unavailable');
+  }
+
+  /**
+   * いまのデータに操作を行って保存する。
+   * 行き違いは操作の前に見る。先に操作をすると、変わったあとの内容で断る理由が出てしまう。
+   */
+  apply<T extends AppData | { data: AppData }>(
+    operation: (data: AppData, today: IsoDate) => Result<T>,
+    openedAt = this.#snapshot.baseRevision,
+  ): ApplyResult<T> {
+    const { data, today, baseRevision } = this.#snapshot;
+    if (openedAt !== baseRevision) {
+      this.#update({ conflict: true });
+      return { kind: 'conflict' };
+    }
+    const result = operation(data, today);
+    if (!result.ok) return { kind: 'refused', errors: result.errors };
+    const { value } = result;
+    return this.save('data' in value ? value.data : value) === 'conflict'
+      ? { kind: 'conflict' }
+      : { kind: 'done', value };
   }
 
   /** 最初の状態に戻す。番号を進めておくと、別のタブの古い入力は保存の前に止まる。 */
