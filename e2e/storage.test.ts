@@ -205,7 +205,7 @@ test('P06 続けて保存に失敗したときも、毎回そのことを読み�
   await pressNext(page, '受注にする');
   await expect.poll(() => announcementOf(page)).toBe(NOT_SAVED);
   const first = await spokenElement();
-  await press(page, '見積中に戻す');
+  await pressNext(page, '見積中に戻す');
   await press(page, '見積中に戻す');
   await page.locator('dialog').waitFor({ state: 'detached' });
   expect(await announcementOf(page)).toBe(NOT_SAVED);

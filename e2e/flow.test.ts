@@ -268,7 +268,7 @@ describe('J12 2度押し', () => {
   });
 
   test.each([0, 150, 300])(
-    'J12 保存した直後は「ほかの操作」の「受注にする」を受けず、%iミリ秒の2度押しでも予定の窓は開かない',
+    'J12 保存した直後は「ほかの操作」の「受注にする」を受けず、%iミリ秒の2度押しでもどの窓も開かない',
     async (interval) => {
       const page = await openPage('/jobs/new');
       await page.getByLabel(/^取引先\s*必須/).selectOption({ index: 1 });
@@ -278,7 +278,10 @@ describe('J12 2度押し', () => {
       await page.waitForTimeout(600);
       await clickTwice(page, '受注にする', interval);
       expect((await readStored(page)).jobs.at(-1)?.orderedOn).toBe('2027-01-15');
-      expect(await page.getByRole('dialog', { name: '予定を決める' }).count()).toBe(0);
+      expect(await page.locator('dialog').count()).toBe(0);
+      // 少し待てば、同じ場所の「見積中に戻す」も押せる。
+      await pressNext(page, '見積中に戻す');
+      expect(await page.getByRole('dialog', { name: '見積中に戻す' }).count()).toBe(1);
     },
   );
 
@@ -538,6 +541,34 @@ describe('L10 窓とブラウザの「戻る」', () => {
     },
   );
 
+  // ブラウザが前の位置へ送る順番は、ブラウザによって違う。手元で動かせない順番を、まねて確かめる。
+  test.each([
+    ['popstate のあと', false, 0],
+    ['止める設定に関わらず', true, 1],
+  ])(
+    'L10 ブラウザが前の位置へ送るのが「%s」でも、消したあとの一覧は一番上から見える',
+    async (_, ignoresSetting, moves) => {
+      const page = await openPage('/jobs', { width: 360 });
+      await page.getByRole('link', { name: /A-0015/ }).click();
+      await press(page, 'この案件を消す');
+      // アプリのあとに登録するので、アプリの処理が終わってから動く。
+      await page.evaluate((always) => {
+        document.documentElement.dataset.moves = '0';
+        window.addEventListener('popstate', () => {
+          if (!always && window.history.scrollRestoration === 'manual') return;
+          window.scrollTo(0, 300);
+          document.documentElement.dataset.moves = '1';
+        });
+      }, ignoresSetting);
+      await submitDialog(page);
+      await expect.poll(() => pathOf(page)).toBe('/jobs');
+      await page.waitForTimeout(400);
+      expect(await page.evaluate(() => document.documentElement.dataset.moves)).toBe(`${moves}`);
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      expect(await isNoticeInView(page)).toBe(true);
+    },
+  );
+
   test('L10 スマホで窓をやめると、見ていた位置のまま残る', async () => {
     const page = await openPage('/jobs', { width: 360 });
     await page.getByRole('link', { name: /A-0015/ }).click();
@@ -552,21 +583,44 @@ describe('L10 窓とブラウザの「戻る」', () => {
     }
   });
 
-  test('L10 窓を使ったあとも、一覧へ戻ると見ていた位置から見える', async () => {
-    const page = await openPage('/jobs/j13', { width: 360 });
-    await press(page, '予定を決める');
-    await press(page, 'やめる');
-    await isClosed(page);
-    await page.waitForTimeout(200);
-    await page.getByRole('link', { name: '案件', exact: true }).first().click();
-    await expect.poll(() => pathOf(page)).toBe('/jobs');
-    await page.evaluate(() => window.scrollTo(0, 300));
-    await page.goto(urlOf('/data'));
-    await expect.poll(() => page.locator('h1').innerText()).toBe('データ');
-    await page.goBack();
-    await expect.poll(() => page.locator('h1').innerText()).toBe('案件');
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(300);
-  });
+  test.each(['やめる', '戻る', '再読み込み', '再読み込みして戻る'])(
+    'L10 窓を「%s」で終えたあとも、一覧へ戻ると前に見ていた位置から見える',
+    async (way) => {
+      const page = await openPage('/jobs', { width: 360 });
+      const scrollY = () => page.evaluate(() => window.scrollY);
+      const headingIs = (text: string) =>
+        expect.poll(() => page.locator('h1').innerText()).toBe(text);
+      await page.evaluate(() => window.scrollTo(0, 300));
+      // 送った位置を変えないように、画面の中のリンクをそのまま押す。
+      const follow = (path: string) =>
+        page.evaluate(
+          (hash) => document.querySelector<HTMLElement>(`a[href="${hash}"]`)!.click(),
+          `#${path}`,
+        );
+      await follow('/jobs/j13');
+      await press(page, '予定を決める');
+      if (way === 'やめる') await press(page, 'やめる');
+      if (way === '戻る') await page.goBack();
+      if (way.startsWith('再読み込み')) await page.reload();
+      await isClosed(page);
+      await page.waitForTimeout(200);
+      if (way === '再読み込みして戻る') await goBackOnce(page);
+
+      if (!way.startsWith('再読み込み')) {
+        await goBackOnce(page);
+        await headingIs('案件');
+        await expect.poll(scrollY).toBe(300);
+      }
+      await follow('/jobs');
+      await headingIs('案件');
+      await page.evaluate(() => window.scrollTo(0, 400));
+      await follow('/jobs/j8');
+      await expect.poll(() => pathOf(page)).toBe('/jobs/j8');
+      await goBackOnce(page);
+      await headingIs('案件');
+      await expect.poll(scrollY).toBe(400);
+    },
+  );
 
   test('L10 書きかけの確認の窓も閉じ、入力は残る', async () => {
     const page = await openPage('/jobs');
