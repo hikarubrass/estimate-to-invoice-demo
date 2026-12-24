@@ -230,6 +230,34 @@ describe('J12 2度押し', () => {
     await page.locator('dialog').waitFor();
   });
 
+  test.each([0, 150, 300])(
+    'J12 %iミリ秒の間をあけて「見積を保存」や窓のボタンを押しても、1回分だけ進む',
+    async (interval) => {
+      const form = await openPage('/jobs/new');
+      await form.getByLabel(/^取引先\s*必須/).selectOption({ index: 1 });
+      await clickTwice(form, '見積を保存', interval);
+      const { jobs } = await readStored(form);
+      expect(jobs).toHaveLength(16);
+      expect(jobs.at(-1)?.sentOn).toBeNull();
+
+      const page = await openPage('/jobs/j9');
+      await clickTwice(page, '作業済みにする', interval);
+      expect(await page.locator('dialog').isVisible()).toBe(true);
+      expect((await readStored(page)).jobs[8]?.completion).toBeNull();
+      await page.waitForTimeout(600);
+      const submit = page.locator('dialog button[type=submit]');
+      const { x, y, width, height } = (await submit.boundingBox())!;
+      await page.mouse.click(x + width / 2, y + height / 2);
+      await page.waitForTimeout(interval);
+      await page.mouse.click(x + width / 2, y + height / 2);
+      await page.waitForTimeout(100);
+      const saved = (await readStored(page)).jobs[8];
+      expect(saved?.completion?.on).toBe('2027-01-15');
+      expect(saved?.invoice).toBeNull();
+      expect(await page.locator('dialog').count()).toBe(0);
+    },
+  );
+
   test('J12 「ほかの操作」の「受注にする」でも、次の窓は開かない', async () => {
     const page = await openPage('/jobs/j15');
     await press(page, '受注にする');
