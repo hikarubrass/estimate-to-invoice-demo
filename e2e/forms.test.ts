@@ -352,8 +352,16 @@ describe('L11 単価の桁区切り', () => {
     const price = page.getByLabel('明細1の単価');
     await price.focus();
     await price.blur();
-    await price.fill('12000');
     await page.getByRole('link', { name: '案件', exact: true }).click();
     await expect.poll(() => pathOf(page)).toBe('/jobs');
+
+    await page.goBack();
+    // 打っている途中（欄を離れる前）に戻っても、数が同じなら確かめない。
+    const saved = await price.inputValue();
+    await price.fill(saved.replaceAll(',', ''));
+    expect(await price.inputValue()).not.toBe(saved);
+    await page.goForward();
+    await expect.poll(() => pathOf(page)).toBe('/jobs');
+    expect(await page.locator('dialog').count()).toBe(0);
   });
 });
