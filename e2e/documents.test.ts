@@ -1,0 +1,270 @@
+import { readFile } from 'node:fs/promises';
+import type { Page } from 'playwright-core';
+import { describe, expect, test } from 'vitest';
+import type { AppData } from '../src/domain/types';
+import { focusedText, openPage, pathOf, press, readStored, urlOf } from './browser';
+
+const ALL_PATHS = [
+  '/',
+  '/home',
+  '/customers',
+  '/customers/new',
+  '/customers/c1',
+  '/jobs',
+  '/jobs?status=done',
+  '/jobs/new',
+  '/jobs/j1',
+  '/jobs/j15',
+  '/jobs/j15/edit',
+  '/jobs/j1/delivery',
+  '/jobs/j1/invoice',
+  '/schedule',
+  '/schedule?week=2027-01-04',
+  '/data',
+];
+
+// 前後の空白と文字の向きを変える記号は、画面から保存すると取り除かれる。単体のテストで確かめる。
+const DANGEROUS_TEXTS = [
+  '<img src=x onerror=alert(1)>',
+  '"><script>alert(1)</script>',
+  '=1+1',
+  '+1',
+  '-1',
+  '@SUM(A1)',
+  '＝1+1',
+  'a"b,c',
+  '🧹',
+];
+
+async function sampleData(): Promise<AppData> {
+  const page = await openPage('/home');
+  return { ...(await readStored(page)), touched: true };
+}
+
+function withLines(data: AppData, count: number, name = '点検'): string {
+  const [first, ...others] = data.jobs;
+  const lines = Array.from({ length: count }, (_, index) => ({
+    id: `l${index + 1}`,
+    name,
+    quantity: 1,
+    unitPrice: 1000,
+  }));
+  return JSON.stringify({ ...data, jobs: [{ ...first, lines }, ...others] });
+}
+
+async function pdfPagesOf(page: Page): Promise<{ count: number; isA4Portrait: boolean }> {
+  const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
+  const boxes = [...pdf.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)];
+  return {
+    count: [...pdf.matchAll(/\/Type \/Page\b(?!s)/g)].length,
+    isA4Portrait:
+      boxes.length > 0 &&
+      boxes.every(([, width, height]) => Math.round(+width!) === 595 && Math.round(+height!) === 842),
+  };
+}
+
+describe('U03 印刷', () => {
+  test.each(['delivery', 'invoice'])('U03 %s は、品名が1行なら10行まで1ページ', async (kind) => {
+    const data = await sampleData();
+    const pages: number[] = [];
+    for (let count = 1; count <= 20; count += 1) {
+      const page = await openPage(`/jobs/j1/${kind}`, { stored: withLines(data, count) });
+      const { count: pageCount, isA4Portrait } = await pdfPagesOf(page);
+      expect(isA4Portrait).toBe(true);
+      pages.push(pageCount);
+    }
+    expect(pages.slice(0, 10)).toEqual(Array(10).fill(1));
+    expect(Math.max(...pages)).toBeLessThanOrEqual(2);
+  });
+
+  test('U03 40字の品名10行でも、行と合計欄は途中で切れない', async () => {
+    const stored = withLines(await sampleData(), 10, 'あ'.repeat(40));
+    const page = await openPage('/jobs/j1/invoice', { stored });
+    expect((await pdfPagesOf(page)).count).toBeLessThanOrEqual(2);
+    await page.emulateMedia({ media: 'print' });
+    const breaks = await page
+      .locator('.sheet tr')
+      .evaluateAll((rows) => rows.map((row) => getComputedStyle(row).breakInside));
+    expect(new Set(breaks)).toEqual(new Set(['avoid']));
+    // 見出しの組だけが、2ページ目以降にも繰り返される。制作サンプルの表示もこの中に置く。
+    const repeated = page.locator('.sheet thead');
+    expect(await repeated.evaluate((head) => getComputedStyle(head).display)).toBe(
+      'table-header-group',
+    );
+    expect(await repeated.innerText()).toContain('制作サンプル・架空の会社です');
+    expect(await page.locator('main .btn').filter({ visible: true }).count()).toBe(0);
+    expect(await page.locator('.nav').isVisible()).toBe(false);
+  });
+});
+
+test.each(['delivery', 'invoice'])(
+  'U13 スマホの幅の %s も、表として読め、表の並びで印刷される',
+  async (kind) => {
+    const page = await openPage(`/jobs/j1/${kind}`, { width: 360 });
+    const table = page.getByRole('table');
+    expect(await table.getByRole('columnheader').allInnerTexts()).toEqual(
+      expect.arrayContaining(['品名', '数量', '単価', '金額']),
+    );
+    const firstRow = table.getByRole('row').filter({ hasText: 'エアコン清掃（壁掛け）' });
+    expect(await firstRow.getByRole('cell').count()).toBe(4);
+
+    await page.emulateMedia({ media: 'print' });
+    const tops = await firstRow
+      .getByRole('cell')
+      .evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+  },
+);
+
+test('X01 タグや記号を入れても、どの画面でも文字のまま出る', async () => {
+  const data = await sampleData();
+  for (const text of DANGEROUS_TEXTS) {
+    for (const customer of data.customers) customer.name = text;
+    for (const job of data.jobs) {
+      job.title = text;
+      for (const line of job.lines) line.name = text;
+      if (job.completion) job.completion.billTo.name = text;
+    }
+    const page = await openPage('/home', { stored: JSON.stringify(data) });
+    const alerts: string[] = [];
+    page.on('dialog', async (dialog) => {
+      alerts.push(dialog.message());
+      await dialog.dismiss();
+    });
+    for (const path of ['/home', '/customers', '/jobs', '/jobs/j1', '/jobs/j1/invoice']) {
+      await page.goto(urlOf(path));
+      await expect.poll(() => page.locator('main').textContent()).toContain(text);
+      expect(await page.locator('main img, main script').count()).toBe(0);
+    }
+    expect(alerts).toEqual([]);
+  }
+});
+
+test('X03 絞り込み中でも、全案件を16列の CSV に書き出す', async () => {
+  const data = await sampleData();
+  DANGEROUS_TEXTS.forEach((text, index) => {
+    data.jobs[index]!.title = text;
+  });
+  const page = await openPage('/jobs?status=done', { stored: JSON.stringify(data) });
+  await page.getByRole('link', { name: 'データ' }).click();
+  const downloading = page.waitForEvent('download');
+  await press(page, 'CSVを書き出す');
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe('制作サンプル_案件一覧_2027-01-15.csv');
+
+  const text = await readFile(await download.path(), 'utf8');
+  expect(text.startsWith('\uFEFF"案件番号"')).toBe(true);
+  expect(text.endsWith('\r\n')).toBe(true);
+  expect(text.replaceAll('\r\n', '')).not.toMatch(/[\r\n]/);
+  const rows = text
+    .slice(1)
+    .trimEnd()
+    .split('\r\n')
+    .map((row) => [...row.matchAll(/"((?:[^"]|"")*)"/g)].map(([, cell]) => cell!));
+  expect(rows).toHaveLength(16);
+  expect(rows.every((row) => row.length === 16)).toBe(true);
+  expect(rows[3]![2]).toBe("'=1+1");
+  expect(rows[8]![2]).toBe('a""b,c');
+
+  await page.getByRole('link', { name: '案件', exact: true }).click();
+  const shownTotals = await page.locator('.row .num').allInnerTexts();
+  const csvTotals = rows.slice(1).map((row) => `${Number(row[6]).toLocaleString('en-US')}円`);
+  const amounts = shownTotals.filter((shown) => shown.endsWith('円'));
+  expect(amounts).toEqual(csvTotals.reverse());
+});
+
+test('X07 U01 サブフォルダに置いて、どの URL を直接開いても同じ画面が出る', async () => {
+  for (const width of [360, 768, 1280]) {
+    const first = await openPage('/', { width });
+    for (const path of ALL_PATHS) {
+      const page = await openPage(path, { width, context: first.context() });
+      const heading = await page.locator('h1').innerText();
+      expect(heading).not.toBe('ページが見つかりません');
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow, `${path} 幅${width}`).toBeLessThanOrEqual(0);
+      await page.reload();
+      expect(await page.locator('h1').innerText()).toBe(heading);
+      await page.close();
+    }
+  }
+});
+
+test('X08 開けない URL には、理由と戻る所を出す', async () => {
+  for (const path of ['/unknown', '/jobs/%', '/jobs/j999', '/customers/c999', '/jobs/j999/invoice']) {
+    const page = await openPage(path);
+    expect(await page.locator('h1').innerText()).toBe('ページが見つかりません');
+    await page.locator('main').getByRole('link', { name: 'ホームへ' }).click();
+    await expect.poll(() => pathOf(page)).toBe('/home');
+  }
+  const page = await openPage('/jobs/j5/invoice');
+  expect(await page.locator('main').innerText()).toContain('まだ請求書は作られていません');
+  await page.getByRole('link', { name: '案件に戻る' }).click();
+  await expect.poll(() => pathOf(page)).toBe('/jobs/j5');
+});
+
+test('U06 画面の移動と「本文へ移動」で、見出しへフォーカスが移る', async () => {
+  const page = await openPage('/home');
+  const headingIsFocused = () =>
+    page.evaluate(() => document.activeElement === document.querySelector('h1'));
+  expect(await headingIsFocused()).toBe(false);
+
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  expect(await headingIsFocused()).toBe(true);
+  expect(pathOf(page)).toBe('/home');
+
+  await page.getByRole('link', { name: '取引先', exact: true }).click();
+  await expect.poll(headingIsFocused).toBe(true);
+  expect(await page.title()).toBe('取引先｜見積から請求まで｜制作サンプル');
+});
+
+test.each([360, 999, 1000])('U12 幅 %ipx のホームの早見', async (width) => {
+  const page = await openPage('/home', { width });
+  const glance = page.getByRole('list', { name: '今やること' });
+  if (width >= 1000) {
+    expect(await glance.isVisible()).toBe(false);
+    return;
+  }
+  const counts = await glance.locator('.num').allInnerTexts();
+  expect(counts.map((count) => count.replace(/\s/g, ''))).toEqual(['2件', '3件', '2件', '2件']);
+  expect(await glance.innerText()).toContain('期限切れ1');
+  for (const [label, target] of [
+    ['今日の作業', 'today-work'],
+    ['返事待ち', 'awaiting-reply'],
+    ['未請求', 'not-invoiced'],
+    ['入金待ち', 'awaiting-payment'],
+  ] as const) {
+    await glance.getByRole('button', { name: label }).click();
+    expect(await focusedText(page)).toBe(target);
+    expect(pathOf(page)).toBe('/home');
+  }
+});
+
+test('U05 窓を閉じると、開いたボタンへフォーカスが戻る', async () => {
+  const page = await openPage('/jobs/j13');
+  const opener = page.getByRole('button', { name: '予定を決める' });
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  await page.locator('dialog').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('dialog').waitFor({ state: 'detached' });
+  expect(await opener.evaluate((button) => button === document.activeElement)).toBe(true);
+});
+
+test('U08 動きを減らす設定では、動きが止まる', async () => {
+  const page = await openPage('/jobs/j13');
+  await press(page, '予定を決める');
+  const moving = () =>
+    page.evaluate(
+      () =>
+        [...document.querySelectorAll('*')].filter((element) => {
+          const { animationName, transitionDuration } = getComputedStyle(element);
+          return animationName !== 'none' || parseFloat(transitionDuration) > 0;
+        }).length,
+    );
+  expect(await moving()).toBeGreaterThan(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await moving()).toBe(0);
+});
