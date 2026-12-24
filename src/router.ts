@@ -69,6 +69,8 @@ function currentPath(): string {
   return window.location.hash.slice(1) || '/';
 }
 
+const SCROLL_SETTLES_IN_MS = 100;
+
 /**
  * `#` を使う画面の切り替え。
  * ブラウザの「戻る」は止められないので、書きかけのときは、いったん元の位置に戻してから確かめる。
@@ -85,11 +87,14 @@ export class Router {
   /** 履歴の書きかえの順番待ち。true を返すものは、`popstate` が届くまで次へ進まない。 */
   readonly #historyTasks: (() => boolean)[] = [];
   #isWaitingForPopState = false;
+  #scrollTimer: number | undefined;
   readonly #listeners = new Set<() => void>();
 
   constructor() {
     this.#index = this.#readIndex() ?? 0;
     this.#stamp(this.#index);
+    // 窓を開いたまま読み込み直すと、窓のために変えた設定が履歴に残っている。
+    window.history.scrollRestoration = 'auto';
     window.addEventListener('popstate', this.#onPopState);
   }
 
@@ -106,6 +111,7 @@ export class Router {
 
   /** 書きかけの確認をせずに移る。保存したあとの移動などに使う。 */
   navigate(path: string, { replace = false } = {}): void {
+    const isDialogOpen = this.#closeDialog !== null;
     this.#removeDialogEntry();
     this.#changeHistory(() => {
       if (replace) {
@@ -114,6 +120,7 @@ export class Router {
         this.#index += 1;
         window.history.pushState({ index: this.#index }, '', `#${path}`);
       }
+      if (isDialogOpen) this.#releaseScroll({ toTop: true });
       return false;
     });
     this.#update({ path, blocked: null });
@@ -134,6 +141,7 @@ export class Router {
     this.#changeHistory(() => {
       // 足した履歴を取り除くとき、ブラウザが前に見ていた位置へ送らないようにする。
       // 案件を消したあとは、もう一覧に変わっているので、上の知らせが隠れてしまう。
+      window.clearTimeout(this.#scrollTimer);
       window.history.scrollRestoration = 'manual';
       this.#index += 1;
       window.history.pushState({ index: this.#index }, '');
@@ -162,10 +170,12 @@ export class Router {
   }
 
   #onPopState = (): void => {
+    // リンクで開いた新しい画面には、戻す位置がない。窓のための設定も引き継がせない。
+    if (this.#readIndex() === null) window.history.scrollRestoration = 'auto';
+    else this.#releaseScroll();
     if (this.#isWaitingForPopState) {
       this.#isWaitingForPopState = false;
       this.#index = this.#readIndex() ?? this.#index;
-      window.history.scrollRestoration = 'auto';
       this.#runHistoryTasks();
       return;
     }
@@ -186,7 +196,6 @@ export class Router {
     this.#closeDialog = null;
     if (closeDialog && path === this.#snapshot.path) {
       this.#index = index;
-      window.history.scrollRestoration = 'auto';
       closeDialog();
       return;
     }
@@ -207,6 +216,19 @@ export class Router {
     this.#stamp(index);
     this.#update({ path, blocked: null });
   };
+
+  /**
+   * 位置を戻す動きを、ブラウザに任せる設定に戻す。
+   * ブラウザが位置を戻すのは `popstate` の前のことも後のこともあるので、済んでから行う。
+   * `toTop` では、もう戻されていても一番上へ送る。
+   */
+  #releaseScroll({ toTop = false } = {}): void {
+    window.clearTimeout(this.#scrollTimer);
+    this.#scrollTimer = window.setTimeout(() => {
+      window.history.scrollRestoration = 'auto';
+      if (toTop) window.scrollTo(0, 0);
+    }, SCROLL_SETTLES_IN_MS);
+  }
 
   #removeDialogEntry(): void {
     if (!this.#closeDialog) return;
