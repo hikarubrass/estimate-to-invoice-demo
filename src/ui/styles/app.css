@@ -1,0 +1,30 @@
+/* 画面の案にない部品と、動く画面だから要るもの */
+.skip{position:fixed;z-index:4;top:0;left:var(--s4);transform:translateY(-110%)}
+.skip:focus{transform:none;outline-offset:-5px}
+h1:focus,h2:focus{outline:none}
+h1:focus-visible,h2:focus-visible{outline:3px solid var(--ai);outline-offset:2px}
+
+.notices:empty{display:none}
+.note>div{min-width:0}
+.search{margin-bottom:var(--s4)}
+.search .f{margin-bottom:var(--s3)}
+.none .btn{display:flex;margin-top:var(--s3)}
+.pad>p+.btn,.pad>p+.acts{margin-top:var(--s3)}
+.read .q,.read li>span:first-child{min-width:0}
+dialog form>p{margin-bottom:var(--s3)}
+.sheet .meta>div{display:contents}
+.weeks{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s2);margin-bottom:var(--s4)}
+.slip.today>.cap{background:var(--ai);color:#fff}
+.form-foot{display:grid;gap:var(--s2)}
+
+@media screen and (min-width:720px){
+  .form-foot{grid-template-columns:280px 160px}
+  .weeks{max-width:480px}
+}
+
+@media print{
+  .skip,.notices,.vh,.head .btn,.sum-bar{display:none}
+  /* 書類は表の見出しに同じ言葉が入る。ほかの画面を印刷したときは、帯を残す */
+  .band{display:block;padding:0;background:none;color:#000}
+  .band a,.is-doc .band{display:none}
+}
