@@ -43,6 +43,11 @@ export function parseWithin(raw: string, { min, max }: NumberRule): number | nul
   return value !== null && value >= min && value <= max ? value : null;
 }
 
+/** 桁区切りを付ける。読み取れない値と範囲の外の値は、打ったまま返す。 */
+export function withSeparators(raw: string, rule: NumberRule): string {
+  return parseWithin(raw, rule)?.toLocaleString('ja-JP') ?? raw;
+}
+
 export function readWholeNumber(
   errors: FieldError[],
   raw: string,

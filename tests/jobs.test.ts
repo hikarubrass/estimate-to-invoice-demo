@@ -19,6 +19,7 @@ import {
   undoOrder,
   undoSent,
   updateJob,
+  tidyUnitPrice,
 } from '../src/domain/jobs';
 import { totalsOf } from '../src/domain/money';
 import { deliveryNo } from '../src/domain/numbering';
@@ -352,4 +353,20 @@ describe('予定', () => {
       '高橋さんは、この日の 10:00〜12:00 に『設備点検』の予定があります',
     );
   });
+});
+
+test.each([
+  ['3500', '3,500'],
+  ['３５００', '3,500'],
+  ['3,500', '3,500'],
+  ['0', '0'],
+  ['9999999', '9,999,999'],
+  ['10000000', '10000000'],
+  ['12.5', '12.5'],
+  ['-1', '-1'],
+  ['abc', 'abc'],
+  ['12,00', '12,00'],
+  ['', ''],
+])('L11 単価「%s」は、欄を離れると「%s」になる', (typed, shown) => {
+  expect(tidyUnitPrice(typed)).toBe(shown);
 });

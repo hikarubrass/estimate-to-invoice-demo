@@ -87,6 +87,13 @@ export class DemoStore {
     return this.#write(data, baseRevision + 1, stored.kind !== 'unavailable');
   }
 
+  /** 入力の画面を開いたあとに、別のタブで内容が変わっていないか。変わっていれば知らせる。 */
+  checkLatest(openedAt: number): boolean {
+    if (openedAt === this.#snapshot.baseRevision) return true;
+    this.#update({ conflict: true });
+    return false;
+  }
+
   /**
    * いまのデータに操作を行って保存する。
    * 行き違いは操作の前に見る。先に操作をすると、変わったあとの内容で断る理由が出てしまう。
@@ -95,11 +102,8 @@ export class DemoStore {
     operation: (data: AppData, today: IsoDate) => Result<T>,
     openedAt = this.#snapshot.baseRevision,
   ): ApplyResult<T> {
-    const { data, today, baseRevision } = this.#snapshot;
-    if (openedAt !== baseRevision) {
-      this.#update({ conflict: true });
-      return { kind: 'conflict' };
-    }
+    if (!this.checkLatest(openedAt)) return { kind: 'conflict' };
+    const { data, today } = this.#snapshot;
     const result = operation(data, today);
     if (!result.ok) return { kind: 'refused', errors: result.errors };
     const { value } = result;

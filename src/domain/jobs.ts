@@ -7,7 +7,14 @@ import {
   laterOf,
   oneYearAfter,
 } from './date';
-import { parseWithin, readDate, readText, readWholeNumber, type NumberRule } from './input';
+import {
+  parseWithin,
+  readDate,
+  readText,
+  readWholeNumber,
+  withSeparators,
+  type NumberRule,
+} from './input';
 import { totalsOf, type PricedLine } from './money';
 import { invoiceNo, jobIdOf, jobNo } from './numbering';
 import { failure, refuse, success } from './result';
@@ -72,6 +79,11 @@ export function toJobInput({ customerId, title, note, lines }: Job): JobInput {
       unitPrice: line.unitPrice.toLocaleString('ja-JP'),
     })),
   };
+}
+
+/** 単価の欄を離れたときに、桁区切りを付ける。 */
+export function tidyUnitPrice(raw: string): string {
+  return withSeparators(raw, UNIT_PRICE);
 }
 
 /** 入力中の明細の数量と単価。まちがいがあるあいだは null。 */
