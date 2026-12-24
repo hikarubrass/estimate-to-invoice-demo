@@ -1,0 +1,10 @@
+node_modules/
+dist/
+docs/qa/
+.env
+.env.*
+!.env.example
+*.log
+.vscode/
+.idea/
+.DS_Store
