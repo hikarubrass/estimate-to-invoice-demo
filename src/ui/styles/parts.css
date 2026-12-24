@@ -138,9 +138,9 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--ai);outline-offs
 [aria-invalid=true]{border:2px solid var(--shu);background-color:var(--shu-wash)}
 .err{display:flex;gap:6px;margin-top:var(--s1);color:var(--shu);font-weight:700;font-size:var(--fs-s);line-height:1.5}
 .err svg{margin-top:2px}
-.span{display:grid;grid-template-columns:1fr 1fr;gap:0 var(--s3);margin-bottom:var(--s4)}
+.span{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(7rem,100%),1fr));gap:var(--s3);/* 文字を大きくして2つが入らないときは、縦に並べる */margin-bottom:var(--s4)}
 .span .f{margin:0}
-.span>.err{grid-column:1/-1}
+.span>.err{grid-column:1/-1;margin-top:calc(var(--s1) - var(--s3))}
 
 /* 明細の入力 */
 .lines .hd{display:none}

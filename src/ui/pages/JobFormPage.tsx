@@ -186,7 +186,7 @@ function JobForm({ job }: { job: Job | undefined }) {
                     value={customerId}
                     onChange={setField('customerId')}
                   >
-                    <option value="">取引先を選んでください</option>
+                    <option value="">取引先を選ぶ</option>
                     {snapshot.data.customers.map(({ id, name }) => (
                       <option key={id} value={id}>
                         {name}

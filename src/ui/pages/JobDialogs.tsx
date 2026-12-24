@@ -155,7 +155,7 @@ export function ScheduleDialog({ job, label, onDone, onClose }: JobDialogProps) 
         value={input.staffId}
         onChange={set('staffId')}
       >
-        <option value="">担当者を選んでください</option>
+        <option value="">担当者を選ぶ</option>
         {STAFF.map(({ id, name }) => (
           <option key={id} value={id}>
             {name}
