@@ -16,6 +16,8 @@ import { SchedulePage } from './pages/SchedulePage';
 import { TopPage } from './pages/TopPage';
 import { Dialog } from './parts/Dialog';
 import { Icon, type IconName } from './parts/Icon';
+import { NOT_SAVED_TEXT } from './parts/Page';
+import { PressGuard } from './pressGuard';
 
 const CHECK_TODAY_EVERY_MS = 60_000;
 
@@ -134,11 +136,16 @@ export function App({ store, router }: { store: DemoStore; router: Router }) {
   const [announcement, setAnnouncement] = useState({ text: '', count: 0 });
   const [flash, setFlash] = useState<{ text: string; path: string } | null>(null);
   const draft = useRef<EstimateDraft | null>(null);
+  const [pressGuard] = useState(() => new PressGuard());
   const holdSample = useToday(store);
 
   const announce = useCallback((text: string) => {
     setAnnouncement(({ count }) => ({ text, count: count + 1 }));
   }, []);
+  const announceSaved = useCallback(
+    (text: string) => announce(store.getSnapshot().unsaved ? NOT_SAVED_TEXT : text),
+    [announce, store],
+  );
   const showFlash = useCallback(
     (text: string, target = router.getSnapshot().path) => setFlash({ text, path: target }),
     [router],
@@ -158,12 +165,14 @@ export function App({ store, router }: { store: DemoStore; router: Router }) {
       snapshot,
       path,
       draft,
+      pressGuard,
       announce,
+      announceSaved,
       flash: visibleFlash,
       showFlash,
       holdSample,
     }),
-    [store, router, snapshot, path, announce, visibleFlash, showFlash, holdSample],
+    [store, router, snapshot, path, pressGuard, announce, announceSaved, visibleFlash, showFlash, holdSample],
   );
 
   const route = parsePath(path);
@@ -196,6 +205,7 @@ export function App({ store, router }: { store: DemoStore; router: Router }) {
             kind="warn"
             title="保存していない入力があります。このまま移動しますか？"
             submitLabel="移動する"
+            addsHistory={false}
             onSubmit={() => router.proceed()}
             onClose={() => router.stay()}
           />

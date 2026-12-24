@@ -55,6 +55,11 @@ function useDialogOperation() {
     else if (result.kind === 'conflict') setHasConflict(true);
     else showErrors(result.errors);
   };
+  const checkLatest = () => {
+    const isLatest = store.checkLatest(openedAt);
+    setHasConflict(!isLatest);
+    return isLatest;
+  };
   const clearError = (field: string) =>
     setErrors((current) => current.filter((error) => error.field !== field));
 
@@ -65,13 +70,13 @@ function useDialogOperation() {
       {formError && <Note kind="bad">{formError}</Note>}
     </>
   );
-  return { run, errors, showErrors, clearError, problems };
+  return { run, checkLatest, errors, showErrors, clearError, problems };
 }
 
 export function ScheduleDialog({ job, label, onDone, onClose }: JobDialogProps) {
   const { snapshot } = useApp();
   const { data, today } = snapshot;
-  const { run, errors, showErrors, clearError, problems } = useDialogOperation();
+  const { run, checkLatest, errors, showErrors, clearError, problems } = useDialogOperation();
   const [input, setInput] = useState<Schedule>(() => initialSchedule(job, today));
   const [overlaps, setOverlaps] = useState<ScheduledJob[]>([]);
   const hasOverlap = overlaps.length > 0;
@@ -87,6 +92,8 @@ export function ScheduleDialog({ job, label, onDone, onClose }: JobDialogProps) 
       document.getElementById(fieldId('start'))?.focus();
       return;
     }
+    // 先に入力を確かめると、別のタブで変わったあとの内容で断る理由が出てしまう。
+    if (!checkLatest()) return;
     const checked = setSchedule(data, job.id, input, today);
     if (!checked.ok) {
       showErrors(checked.errors);

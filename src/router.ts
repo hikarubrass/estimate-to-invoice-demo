@@ -78,8 +78,13 @@ export class Router {
   #snapshot: RouterSnapshot = { path: currentPath(), blocked: null };
   #index: number;
   #guard: LeaveGuard | null = null;
-  /** 自分で起こした履歴の移動。次の `popstate` を、確かめずに受ける。 */
-  #expected: 'restore' | 'move' | null = null;
+  /** 確かめが済んだ移動。次の `popstate` を、確かめずに受ける。 */
+  #isMoveAllowed = false;
+  /** 開いている窓を閉じる処理。窓のための履歴が1つ足してある。 */
+  #closeDialog: (() => void) | null = null;
+  /** 履歴の書きかえの順番待ち。true を返すものは、`popstate` が届くまで次へ進まない。 */
+  readonly #historyTasks: (() => boolean)[] = [];
+  #isWaitingForPopState = false;
   readonly #listeners = new Set<() => void>();
 
   constructor() {
@@ -101,19 +106,39 @@ export class Router {
 
   /** 書きかけの確認をせずに移る。保存したあとの移動などに使う。 */
   navigate(path: string, { replace = false } = {}): void {
-    if (replace) {
-      window.history.replaceState({ index: this.#index }, '', `#${path}`);
-    } else {
-      this.#index += 1;
-      window.history.pushState({ index: this.#index }, '', `#${path}`);
-    }
+    this.#removeDialogEntry();
+    this.#changeHistory(() => {
+      if (replace) {
+        window.history.replaceState({ index: this.#index }, '', `#${path}`);
+      } else {
+        this.#index += 1;
+        window.history.pushState({ index: this.#index }, '', `#${path}`);
+      }
+      return false;
+    });
     this.#update({ path, blocked: null });
   }
 
   /** 書きかけの確認をせずに、1つ前へ戻る。 */
   back(): void {
-    this.#expected = 'move';
+    this.#isMoveAllowed = true;
     window.history.back();
+  }
+
+  /**
+   * 窓を開くときに呼ぶ。同じ画面の履歴を1つ足し、「戻る」で画面を移らずに窓だけを閉じる。
+   * 返り値は、窓が閉じたときに呼ぶ。足した履歴が残っていれば取り除く。
+   */
+  openDialog(close: () => void): () => void {
+    this.#closeDialog = close;
+    this.#changeHistory(() => {
+      this.#index += 1;
+      window.history.pushState({ index: this.#index }, '');
+      return false;
+    });
+    return () => {
+      if (this.#closeDialog === close) this.#removeDialogEntry();
+    };
   }
 
   /** 止めていた移動を、このまま行う。 */
@@ -124,7 +149,7 @@ export class Router {
       this.navigate(blocked.path);
     } else {
       this.#update({ blocked: null });
-      this.#expected = 'move';
+      this.#isMoveAllowed = true;
       window.history.go(blocked.delta);
     }
   }
@@ -134,9 +159,14 @@ export class Router {
   }
 
   #onPopState = (): void => {
-    const expected = this.#expected;
-    this.#expected = null;
-    if (expected === 'restore') return;
+    if (this.#isWaitingForPopState) {
+      this.#isWaitingForPopState = false;
+      this.#index = this.#readIndex() ?? this.#index;
+      this.#runHistoryTasks();
+      return;
+    }
+    const isAllowed = this.#isMoveAllowed;
+    this.#isMoveAllowed = false;
 
     const path = currentPath();
     const knownIndex = this.#readIndex();
@@ -148,16 +178,51 @@ export class Router {
 
     const index = knownIndex ?? this.#index + 1;
     const delta = index - this.#index;
-    if (expected !== 'move' && delta !== 0 && this.#guard && !this.#guard(path)) {
-      this.#update({ blocked: { path, delta: knownIndex === null ? null : delta } });
-      this.#expected = 'restore';
-      window.history.go(-delta);
+    const closeDialog = this.#closeDialog;
+    this.#closeDialog = null;
+    if (closeDialog && path === this.#snapshot.path) {
+      this.#index = index;
+      closeDialog();
+      return;
+    }
+
+    if (!isAllowed && delta !== 0 && this.#guard && !this.#guard(path)) {
+      // 確かめの窓が出ているときの「戻る」は、「やめる」と同じ。
+      const isAsking = this.#snapshot.blocked !== null;
+      this.#update({
+        blocked: isAsking ? null : { path, delta: knownIndex === null ? null : delta },
+      });
+      this.#changeHistory(() => {
+        window.history.go(-delta);
+        return true;
+      });
       return;
     }
     this.#index = index;
     this.#stamp(index);
     this.#update({ path, blocked: null });
   };
+
+  #removeDialogEntry(): void {
+    if (!this.#closeDialog) return;
+    this.#closeDialog = null;
+    this.#changeHistory(() => {
+      window.history.back();
+      return true;
+    });
+  }
+
+  // 履歴を戻すのは、あとから終わる。続きの書きかえを先にすると、別の履歴を書きかえてしまう。
+  #changeHistory(task: () => boolean): void {
+    this.#historyTasks.push(task);
+    this.#runHistoryTasks();
+  }
+
+  #runHistoryTasks(): void {
+    while (!this.#isWaitingForPopState && this.#historyTasks.length > 0) {
+      this.#isWaitingForPopState = this.#historyTasks.shift()!();
+    }
+  }
 
   #readIndex(): number | null {
     const state = window.history.state as { index?: unknown } | null;

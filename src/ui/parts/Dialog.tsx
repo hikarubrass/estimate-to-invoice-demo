@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useApp } from '../context';
 
 interface DialogProps {
   title: string;
@@ -6,9 +7,11 @@ interface DialogProps {
   kind: 'input' | 'warn';
   submitLabel: string;
   onSubmit: () => void;
-  /** Esc でも呼ばれる。 */
+  /** Esc とブラウザの「戻る」でも呼ばれる。 */
   onClose: () => void;
   closeLabel?: string;
+  /** 「戻る」で閉じるための履歴を足す。書きかけの確認の窓だけは、足さない。 */
+  addsHistory?: boolean;
   /** 閉じる以外の、もう1つの選び方 */
   secondary?: { label: string; onClick: () => void };
   children?: ReactNode;
@@ -22,11 +25,24 @@ export function Dialog({
   onSubmit,
   onClose,
   closeLabel = 'やめる',
+  addsHistory = true,
   secondary,
   children,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const { router, pressGuard } = useApp();
+  const latestOnClose = useRef(onClose);
+
+  useEffect(() => {
+    latestOnClose.current = onClose;
+  });
+  useEffect(() => {
+    if (!addsHistory) return;
+    return router.openDialog(() => latestOnClose.current());
+  }, [router, addsHistory]);
+  // 開くボタンの2度押しで、窓の主ボタンまで押したことにしない。
+  useEffect(() => pressGuard.hold(), [pressGuard]);
 
   useEffect(() => {
     const dialog = ref.current!;
@@ -49,13 +65,17 @@ export function Dialog({
         event.preventDefault();
         onClose();
       }}
+      onClose={() => {
+        // スマホの「戻る」などで、ブラウザが先に閉じたとき
+        if (!ref.current?.open) onClose();
+      }}
     >
       <h2 id={titleId}>{title}</h2>
       <form
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          onSubmit();
+          if (!pressGuard.isHeld) onSubmit();
         }}
       >
         {children}

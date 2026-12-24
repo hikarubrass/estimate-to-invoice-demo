@@ -3,6 +3,7 @@ import { useApp } from '../context';
 import { Icon } from './Icon';
 import { ConflictNote, Note } from './Note';
 
+export const NOT_SAVED_TEXT = '保存できませんでした。この画面を閉じると、変更は消えます';
 const SITE_NAME = '見積から請求まで｜制作サンプル';
 
 // 最初に開いたときは、フォーカスを動かさない。先頭から読み始められるようにする。
@@ -37,7 +38,7 @@ export function Notices({ children }: { children?: ReactNode }) {
   return (
     <div className="notices">
       {snapshot.unsaved && (
-        <Note kind="bad">保存できませんでした。この画面を閉じると、変更は消えます</Note>
+        <Note kind="bad">{NOT_SAVED_TEXT}</Note>
       )}
       {snapshot.conflict && <ConflictNote onLoadLatest={loadLatest} />}
       {snapshot.loadFailed && (

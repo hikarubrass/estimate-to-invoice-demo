@@ -41,7 +41,7 @@ export function CustomerFormPage({ customerId }: { customerId?: string }) {
 }
 
 function CustomerForm({ customer }: { customer: Customer | undefined }) {
-  const { store, router, snapshot, draft: draftRef, announce } = useApp();
+  const { store, router, snapshot, draft: draftRef, announceSaved } = useApp();
   const [initial] = useState<CustomerInput>(() => {
     if (!customer) return EMPTY;
     const { id: _, ...input } = customer;
@@ -74,14 +74,14 @@ function CustomerForm({ customer }: { customer: Customer | undefined }) {
     if (customer) {
       const result = store.apply((data) => updateCustomer(data, customer.id, input), openedAt);
       if (result.kind !== 'done') return showProblem(result);
-      announce('取引先を保存しました');
+      announceSaved('取引先を保存しました');
       router.navigate('/customers', { replace: true });
       return;
     }
 
     const result = store.apply((data) => createCustomer(data, input), openedAt);
     if (result.kind !== 'done') return showProblem(result);
-    announce('取引先を登録しました');
+    announceSaved('取引先を登録しました');
     if (!draft) {
       router.navigate('/customers', { replace: true });
       return;
@@ -126,7 +126,7 @@ function CustomerForm({ customer }: { customer: Customer | undefined }) {
         }}
       >
         <Slip title="取引先の情報">
-          <div className="pad">
+          <div className="pad narrow">
             <TextField
               field="name"
               label="名前"

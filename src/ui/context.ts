@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, type RefObject } from 'react';
 import type { JobInput } from '../domain/jobs';
 import type { LeaveGuard, Router } from '../router';
 import type { DemoStore, Snapshot } from '../storage/store';
+import type { PressGuard } from './pressGuard';
 
 /** 取引先を登録しに行くあいだ、メモリに残しておく書きかけの見積 */
 export interface EstimateDraft {
@@ -18,8 +19,11 @@ export interface AppContextValue {
   snapshot: Snapshot;
   path: string;
   draft: RefObject<EstimateDraft | null>;
+  pressGuard: PressGuard;
   /** 読み上げだけに知らせる。 */
   announce: (text: string) => void;
+  /** 保存できたことを読み上げに知らせる。保存できていなければ、代わりにそのことを知らせる。 */
+  announceSaved: (text: string) => void;
   /** 次に開く画面（省くと今の画面）の見出しの下に出す知らせ */
   flash: string | null;
   showFlash: (text: string, path?: string) => void;

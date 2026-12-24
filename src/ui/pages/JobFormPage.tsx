@@ -6,6 +6,7 @@ import {
   findJob,
   newJobInput,
   pricedLineOf,
+  tidyUnitPrice,
   toJobInput,
   updateJob,
   type JobInput,
@@ -66,7 +67,7 @@ function withKey(line: LineInput): KeyedLine {
 }
 
 function JobForm({ job }: { job: Job | undefined }) {
-  const { store, router, snapshot, path, draft, announce, showFlash } = useApp();
+  const { store, router, snapshot, path, draft, pressGuard, announce, announceSaved, showFlash } = useApp();
   const [restored] = useState(() => (draft.current?.returnTo === path ? draft.current : null));
   const [initial] = useState(() => (job ? toJobInput(job) : newJobInput()));
   const [openedAt] = useState(restored?.openedAt ?? snapshot.baseRevision);
@@ -81,7 +82,7 @@ function JobForm({ job }: { job: Job | undefined }) {
     note,
     lines: lines.map(({ name, quantity, unitPrice }) => ({ name, quantity, unitPrice })),
   };
-  const isDirty = JSON.stringify(input) !== JSON.stringify(initial);
+  const isDirty = comparable(input) !== comparable(initial);
   useLeaveGuard(isDirty, () => !isDirty);
 
   const totals = calculateTotals(
@@ -127,22 +128,26 @@ function JobForm({ job }: { job: Job | undefined }) {
     focusProblem(found);
   };
 
+  const openDetail = (id: string) => {
+    // 保存ボタンの2度押しで、詳細の画面の進めるボタンまで押したことにしない。
+    pressGuard.hold();
+    announceSaved('見積を保存しました');
+    router.navigate(`/jobs/${id}`, { replace: true });
+  };
+
   const save = () => {
     if (job) {
       const result = store.apply((data) => updateJob(data, job.id, input), openedAt);
       if (result.kind !== 'done') return showProblem(result);
-      const target = `/jobs/${job.id}`;
       if (result.value.backToUnsent) {
-        showFlash('内容を変えたので、お客様に未提示の状態に戻しました', target);
+        showFlash('内容を変えたので、お客様に未提示の状態に戻しました', `/jobs/${job.id}`);
       }
-      announce('見積を保存しました');
-      router.navigate(target, { replace: true });
+      openDetail(job.id);
       return;
     }
     const result = store.apply((data, today) => createJob(data, input, today), openedAt);
     if (result.kind !== 'done') return showProblem(result);
-    announce('見積を保存しました');
-    router.navigate(`/jobs/${result.value.jobId}`, { replace: true });
+    openDetail(result.value.jobId);
   };
 
   const registerCustomer = (event: MouseEvent) => {
@@ -282,6 +287,15 @@ function JobForm({ job }: { job: Job | undefined }) {
   );
 }
 
+/** 単価は数で比べる。桁区切りが付いただけなら、書きかけにしない。 */
+function comparable(input: JobInput): string {
+  const lines = input.lines.map((line) => ({
+    ...line,
+    unitPrice: tidyUnitPrice(line.unitPrice),
+  }));
+  return JSON.stringify({ ...input, lines });
+}
+
 function deleteButtonId(index: number): string {
   return `delete-line-${index}`;
 }
@@ -338,11 +352,15 @@ function LineFields({ line, index, errors, canRemove, onChange, onRemove }: Line
   };
   const quantity = frameOf('quantity', '数量');
   const unitPrice = frameOf('unitPrice', '単価（円）');
+  const tidy = () => {
+    const tidied = tidyUnitPrice(line.unitPrice);
+    if (tidied !== line.unitPrice) onChange('unitPrice', tidied);
+  };
   return (
     <li className="line">
       <TextField {...frameOf('name', '品名')} className="name" />
       <TextField {...quantity} numeric errorElsewhere />
-      <TextField {...unitPrice} numeric errorElsewhere />
+      <TextField {...unitPrice} numeric errorElsewhere onBlur={tidy} />
       <button
         type="button"
         id={deleteButtonId(index)}

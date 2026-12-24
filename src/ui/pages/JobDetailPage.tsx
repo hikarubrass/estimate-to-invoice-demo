@@ -20,7 +20,7 @@ import { Stamps } from '../parts/Marks';
 import { Note } from '../parts/Note';
 import { PageHead } from '../parts/Page';
 import { Slip } from '../parts/Slip';
-import { TotalList, Yen } from '../parts/Yen';
+import { TotalList, Yen, isLongAmount } from '../parts/Yen';
 import {
   CompletionDialog,
   DeleteDialog,
@@ -83,7 +83,7 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
 }
 
 function JobDetail({ job }: { job: Job }) {
-  const { store, router, snapshot, announce, showFlash } = useApp();
+  const { store, router, snapshot, pressGuard, announceSaved, showFlash } = useApp();
   const { data, today } = snapshot;
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [errors, setErrors] = useState<FieldError[]>([]);
@@ -92,6 +92,8 @@ function JobDetail({ job }: { job: Job }) {
 
   const customer = data.customers.find((other) => other.id === job.customerId);
   const billTo = job.completion?.billTo ?? customer;
+  const isBillToOutdated =
+    billTo?.name !== customer?.name || billTo?.honorific !== customer?.honorific;
   const action = nextActionOf(job);
   const undo = undoOf(job, today);
   const totals = totalsOf(job);
@@ -104,12 +106,13 @@ function JobDetail({ job }: { job: Job }) {
   }, [operationCount]);
 
   const finish = (isAdvance: boolean) => {
+    if (isAdvance) pressGuard.hold();
     setDialog(null);
     setErrors([]);
     setJustAdvanced(isAdvance);
     setOperationCount((count) => count + 1);
     const changed = findJob(store.getSnapshot().data, job.id);
-    if (changed) announce(`${STATUS_LABELS[statusOf(changed)]}。変更を保存しました`);
+    if (changed) announceSaved(`${STATUS_LABELS[statusOf(changed)]}。変更を保存しました`);
   };
 
   const advance = (operation: (data: AppData, jobId: string, today: IsoDate) => Result<AppData>) => {
@@ -124,6 +127,7 @@ function JobDetail({ job }: { job: Job }) {
   };
 
   const start = (next: NextAction) => {
+    if (pressGuard.isHeld) return;
     if (next === 'markSent') advance(markSent);
     else if (next === 'order') advance(acceptOrder);
     else setDialog({ kind: next, label: ACTION_LABELS[next], job });
@@ -150,18 +154,20 @@ function JobDetail({ job }: { job: Job }) {
           {action ? (
             <section className="next-do">
               <h2>次にすること</h2>
-              <p className="big">
+              <p className={isLongAmount(totals.total) ? 'big long' : 'big'}>
                 <Yen amount={totals.total} />
               </p>
               <p>{hintOf(action, job, today)}</p>
               <button type="button" className="btn main wide" onClick={() => start(action)}>
                 {ACTION_LABELS[action]}
               </button>
+              <LatestDocumentLink job={job} />
             </section>
           ) : (
             <section className="next-do fin" aria-label="次にすること">
               <Icon name="check" size={28} />
               <p>入金まで完了しました</p>
+              <LatestDocumentLink job={job} />
             </section>
           )}
           <Slip title="金額">
@@ -202,13 +208,19 @@ function JobDetail({ job }: { job: Job }) {
                 no={job.invoice && job.invoice.no}
                 href={`#/jobs/${job.id}/invoice`}
               />
+              {customer && isBillToOutdated && (
+                <p className="sub">
+                  書類の宛名は、作業済みにしたときの名前です（いまの取引先名: {customer.name}{' '}
+                  {customer.honorific}）
+                </p>
+              )}
             </div>
           </Slip>
           <Slip title="ほかの操作">
             <OtherActions
               job={job}
               undo={undo}
-              onOrder={() => advance(acceptOrder)}
+              onOrder={() => start('order')}
               onOpen={setDialog}
             />
           </Slip>
@@ -229,6 +241,17 @@ function JobDetail({ job }: { job: Job }) {
         />
       )}
     </>
+  );
+}
+
+/** 作ったばかりの書類を、画面を送らずに開けるようにする。 */
+function LatestDocumentLink({ job }: { job: Job }) {
+  if (!job.completion) return null;
+  const [name, kind] = job.invoice ? ['請求書', 'invoice'] : ['納品書', 'delivery'];
+  return (
+    <a className="btn wide" href={`#/jobs/${job.id}/${kind}`}>
+      {name}を見る
+    </a>
   );
 }
 

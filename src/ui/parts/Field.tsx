@@ -70,12 +70,13 @@ type OnText = { onChange: (value: string) => void };
 
 export function TextField({
   onChange,
+  onBlur,
   numeric,
   type = 'text',
   step,
   value,
   ...frame
-}: FieldProps & OnText & { value: string; numeric?: boolean } & Pick<
+}: FieldProps & OnText & { value: string; numeric?: boolean; onBlur?: () => void } & Pick<
     ComponentProps<'input'>,
     'type' | 'step'
   >) {
@@ -90,6 +91,7 @@ export function TextField({
         inputMode={numeric ? 'numeric' : undefined}
         autoComplete="off"
         onChange={(event) => onChange(event.target.value)}
+        onBlur={onBlur}
         {...errorProps(frame.field, frame.message)}
       />
     </FieldFrame>
