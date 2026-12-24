@@ -133,6 +133,11 @@ function JobDetail({ job }: { job: Job }) {
     else setDialog({ kind: next, label: ACTION_LABELS[next], job });
   };
 
+  // 段が進むと「受注にする」の場所に「見積中に戻す」が出る。2度押しで窓を開かない。
+  const open = (next: OpenDialog) => {
+    if (!pressGuard.isHeld) setDialog(next);
+  };
+
   const error = messageFor(errors, 'form');
   return (
     <>
@@ -221,7 +226,7 @@ function JobDetail({ job }: { job: Job }) {
               job={job}
               undo={undo}
               onOrder={() => start('order')}
-              onOpen={setDialog}
+              onOpen={open}
             />
           </Slip>
         </div>
