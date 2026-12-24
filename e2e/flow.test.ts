@@ -604,6 +604,8 @@ describe('L10 窓とブラウザの「戻る」', () => {
       if (way.startsWith('再読み込み')) await page.reload();
       await isClosed(page);
       await page.waitForTimeout(200);
+      // 位置を戻す動きは、窓を終えた時点でブラウザに任せる設定に戻っている。
+      expect(await page.evaluate(() => window.history.scrollRestoration)).toBe('auto');
       if (way === '再読み込みして戻る') await goBackOnce(page);
 
       if (!way.startsWith('再読み込み')) {
