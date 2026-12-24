@@ -132,6 +132,9 @@ export class Router {
   openDialog(close: () => void): () => void {
     this.#closeDialog = close;
     this.#changeHistory(() => {
+      // 足した履歴を取り除くとき、ブラウザが前に見ていた位置へ送らないようにする。
+      // 案件を消したあとは、もう一覧に変わっているので、上の知らせが隠れてしまう。
+      window.history.scrollRestoration = 'manual';
       this.#index += 1;
       window.history.pushState({ index: this.#index }, '');
       return false;
@@ -162,6 +165,7 @@ export class Router {
     if (this.#isWaitingForPopState) {
       this.#isWaitingForPopState = false;
       this.#index = this.#readIndex() ?? this.#index;
+      window.history.scrollRestoration = 'auto';
       this.#runHistoryTasks();
       return;
     }
@@ -182,6 +186,7 @@ export class Router {
     this.#closeDialog = null;
     if (closeDialog && path === this.#snapshot.path) {
       this.#index = index;
+      window.history.scrollRestoration = 'auto';
       closeDialog();
       return;
     }
