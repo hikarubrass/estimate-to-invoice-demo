@@ -1,0 +1,48 @@
+name: テストと GitHub Pages への公開
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # 画面のテストは、動作を確かめた Windows の Edge で動かす。
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run check
+      # 共用の環境は速さが安定しないので、1ファイルずつ動かし、落ちたら2回までやり直す。
+      - run: npm run e2e -- --no-file-parallelism --retry=2
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    # 無料のプランでは、Private のリポジトリから Pages に出せない。
+    if: github.ref == 'refs/heads/main' && !github.event.repository.private
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

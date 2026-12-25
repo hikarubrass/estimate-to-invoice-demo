@@ -54,6 +54,7 @@ npm run e2e    # 書き出したものを、実際のブラウザで動かす
 | `tests/` | 単体のテスト |
 | `e2e/` | ブラウザを動かすテスト |
 | `docs/design/` | デザインガイドと画面の案 |
+| `.github/workflows/` | `main` への push のたびにテストし、通ったものを GitHub Pages に出す設定（Private の間はテストだけ） |
 
 ## コードの見どころ
 
