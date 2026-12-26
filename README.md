@@ -30,7 +30,7 @@ npm run build    # dist/ に書き出す
 npm run preview  # 書き出したものを確かめる
 ```
 
-`dist/index.html` をファイルとして直接開いても動きません。`npm run preview` を使ってください。`dist/` は静的なファイルだけなので、サブフォルダにもそのまま置けます。
+`dist/index.html` をファイルとして直接開いても動きません。`npm run preview` を使ってください。`dist/` は静的なファイルだけなので、サブフォルダにもそのまま置けます。公開先の URL を変えるときは、`index.html` の共有用の URL と、`public/404.html` のリンクも直してください。
 
 ## テスト
 
@@ -53,7 +53,7 @@ npm run e2e    # 書き出したものを、実際のブラウザで動かす
 | `src/ui/` | 画面（`pages/`）、共通の部品（`parts/`）、見た目（`styles/`） |
 | `tests/` | 単体のテスト |
 | `e2e/` | ブラウザを動かすテスト |
-| `public/` | 共有したときに出る画像など、そのまま公開するもの |
+| `public/` | 共有したときに出る画像と、404 のページ |
 | `docs/design/` | デザインガイドと画面の案 |
 | `.github/workflows/` | `main` への push のたびにテストし、通ったものを GitHub Pages に出す設定（Private の間はテストだけ） |
 

@@ -365,6 +365,35 @@ describe('X10 公開の決めごと', () => {
   });
 });
 
+describe('X07 無い URL を開いたとき', () => {
+  test.each(['no-such-page', 'deep/no/such/page.html'])(
+    'X07 X10 %s で、崩れない案内が出て、デモの入口に戻れる',
+    async (missing) => {
+      const page = await openPage('/', { width: 360 });
+      const errors: string[] = [];
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      const response = await page.goto(urlOf('/').replace('#/', missing));
+      expect(response!.status()).toBe(404);
+      expect(await page.locator('h1').innerText()).toBe('ページが見つかりません');
+      expect(await page.locator('.band').innerText()).toBe('制作サンプル・架空の会社です');
+      expect(await page.locator('meta[name=robots]').getAttribute('content')).toBe('noindex');
+      // CSP が style を止めると、帯の色がつかない。
+      expect(
+        await page.locator('.band').evaluate((band) => getComputedStyle(band).backgroundColor),
+      ).toBe('rgb(31, 74, 64)');
+      // 出てよいのは、404 で返ったという知らせだけ。
+      expect(errors.filter((text) => !text.includes('status of 404'))).toEqual([]);
+      ignoreProblems();
+
+      await page.getByRole('link', { name: 'デモの入口へ' }).click();
+      await page.getByRole('link', { name: 'デモを試す' }).waitFor();
+      expect(page.url().replace(/#.*$/, '')).toBe(urlOf('').replace('#', ''));
+    },
+  );
+});
+
 describe('U14 文字だけを大きくする', () => {
   async function openWithFontSize(path: string, percent: number) {
     const page = await openPage(path, { width: 360 });

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- style を1文字でも変えたら、sha256 も計算し直す。 -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'sha256-oO6KWgcBnN6/PAPAhzcLdyjgCI0xEIcUVU7q5jyUrW8='; img-src data:; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231E4488' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='10' fill='white'/%3E%3Cpath d='m7 12 4 4 6-8'/%3E%3C/svg%3E"
+    />
+    <title>ページが見つかりません｜制作サンプル</title>
+    <!-- どの深さの URL でも出るページなので、ほかのファイルを読み込まない。 -->
+    <style>
+      body {
+        margin: 0;
+        background: #e3ebe6;
+        color: #192725;
+        font-family: 'BIZ UDPGothic', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+        line-height: 1.7;
+      }
+      .band {
+        margin: 0;
+        padding: 0.5rem 1rem;
+        background: #1f4a40;
+        color: #ffffff;
+        font-size: 0.875rem;
+      }
+      main {
+        max-width: 40rem;
+        margin: 0 auto;
+        padding: 3rem 1rem;
+      }
+      h1 {
+        margin: 0 0 1rem;
+        font-size: 1.5rem;
+        line-height: 1.4;
+      }
+      p {
+        margin: 0 0 1.5rem;
+      }
+      a {
+        display: inline-block;
+        padding: 0.625rem 1.5rem;
+        border-radius: 6px;
+        background: #1e4488;
+        color: #ffffff;
+        font-weight: 700;
+        text-decoration: none;
+      }
+      a:hover {
+        background: #14316a;
+      }
+      a:focus-visible {
+        outline: 3px solid #1e4488;
+        outline-offset: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <p class="band">制作サンプル・架空の会社です</p>
+    <main>
+      <h1>ページが見つかりません</h1>
+      <p>URL が違うか、ページがなくなった可能性があります。</p>
+      <a href="/estimate-to-invoice-demo/">デモの入口へ</a>
+    </main>
+  </body>
+</html>
