@@ -304,6 +304,25 @@ describe('X10 公開の決めごと', () => {
     );
   });
 
+  test('X10 共有したときの表示に、公開先の URL と架空のデモだという説明がある', async () => {
+    const page = await openPage('/');
+    const contentOf = (property: string) =>
+      page.locator(`meta[property="${property}"]`).getAttribute('content');
+    const publicUrl = 'https://hikarubrass.github.io/estimate-to-invoice-demo/';
+    expect(await page.locator('link[rel=canonical]').getAttribute('href')).toBe(publicUrl);
+    expect(await contentOf('og:url')).toBe(publicUrl);
+    expect(await contentOf('og:title')).toContain('制作サンプル');
+    expect(await contentOf('og:description')).toContain('すべて架空です');
+    expect(await contentOf('og:image')).toBe(`${publicUrl}og.png`);
+
+    const image = await readFile(new URL('../dist/og.png', import.meta.url));
+    const size = [image.readUInt32BE(16), image.readUInt32BE(20)];
+    expect(size).toEqual([1200, 630]);
+    expect([await contentOf('og:image:width'), await contentOf('og:image:height')]).toEqual(
+      size.map(String),
+    );
+  });
+
   test('X10 外への通信と、HTML に書いたスクリプトを止める', async () => {
     const page = await openPage('/');
     const stopped = await page.evaluate(async () => {
