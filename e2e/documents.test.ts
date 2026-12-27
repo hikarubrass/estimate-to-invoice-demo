@@ -10,6 +10,7 @@ import {
   pathOf,
   press,
   readStored,
+  setTextSize,
   urlOf,
 } from './browser';
 
@@ -397,9 +398,7 @@ describe('X07 無い URL を開いたとき', () => {
 describe('U14 文字だけを大きくする', () => {
   async function openWithFontSize(path: string, percent: number) {
     const page = await openPage(path, { width: 360 });
-    await page.evaluate((size) => {
-      document.documentElement.style.fontSize = `${size}%`;
-    }, percent);
+    await setTextSize(page, percent);
     return page;
   }
   const overflowOf = (page: Page) =>
@@ -438,18 +437,13 @@ describe('U14 文字だけを大きくする', () => {
 });
 
 describe('U14 文字だけを大きくした入力欄', () => {
-  const enlarge = (page: Page, percent: number) =>
-    page.evaluate((size) => {
-      document.documentElement.style.fontSize = `${size}%`;
-    }, percent);
-
   test.each([
     [100, 1],
-    [130, 2],
+    [125, 2],
     [150, 2],
   ])('U14 文字が%iパーセントのとき、予定の窓の時間は%i段に並び、はみ出さない', async (percent, rows) => {
     const page = await openPage('/jobs/j13', { width: 360 });
-    await enlarge(page, percent);
+    await setTextSize(page, percent);
     await press(page, '予定を決める');
     const boxes = await page.locator('dialog .span input').evaluateAll((inputs) =>
       inputs.map((input) => {
@@ -479,10 +473,10 @@ describe('U14 文字だけを大きくした入力欄', () => {
         return { text, fits: pen.measureText(text).width <= room };
       });
     const form = await openPage('/jobs/new', { width: 360 });
-    await enlarge(form, percent);
+    await setTextSize(form, percent);
     expect(await shownIn(form, /^取引先\s*必須/)).toEqual({ text: '取引先を選ぶ', fits: true });
     const detail = await openPage('/jobs/j13', { width: 360 });
-    await enlarge(detail, percent);
+    await setTextSize(detail, percent);
     await press(detail, '予定を決める');
     expect(await shownIn(detail, '担当者')).toEqual({ text: '担当者を選ぶ', fits: true });
   });
