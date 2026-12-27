@@ -1,4 +1,4 @@
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
+import { chromium, type Browser, type BrowserContext, type CDPSession, type Page } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, expect } from 'vitest';
 import type { AppData } from '../src/domain/types';
 import { startServer } from './server';
@@ -98,6 +98,16 @@ export async function openPage(path: string, options: OpenOptions = {}): Promise
 
 export async function setToday(page: Page, today: string): Promise<void> {
   await page.clock.setFixedTime(new Date(`${today}T10:00:00+09:00`));
+}
+
+const sessions = new WeakMap<Page, CDPSession>();
+
+/** ブラウザの設定で文字の大きさを変える。em の `@media` も、実際の設定と同じように切り替わる。 */
+export async function setTextSize(page: Page, percent: number): Promise<void> {
+  // つなぎを切ると文字の大きさが元に戻るので、画面ごとに1本をつないだままにする。
+  const session = sessions.get(page) ?? (await page.context().newCDPSession(page));
+  sessions.set(page, session);
+  await session.send('Page.setFontSizes', { fontSizes: { standard: (16 * percent) / 100 } });
 }
 
 export async function readStored(page: Page): Promise<AppData> {

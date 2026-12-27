@@ -144,7 +144,7 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--ai);outline-offs
 
 /* 明細の入力 */
 .lines .hd{display:none}
-.line{display:grid;grid-template-columns:72px minmax(0,1fr) 44px;gap:var(--s2);align-items:end;padding:var(--s3);border-top:1px solid var(--rule-strong)}
+.line{display:grid;grid-template-columns:max(72px,2.4rem + 26px) minmax(0,1fr) 44px;gap:var(--s2);align-items:end;padding:var(--s3);border-top:1px solid var(--rule-strong)}
 .line:first-child{border-top:0}
 .line .f{margin:0;min-width:0}
 .line .name,.line .amt,.line>.err{grid-column:1/-1}
@@ -273,7 +273,17 @@ dialog.input{margin-top:52px;max-height:calc(100dvh - 68px)}/* スマホは帯�
   .has-sum main{padding-bottom:calc(76px + var(--s6))}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:var(--s4)}
   .two .f{margin:0}
-  .lines .hd,.line{display:grid;grid-template-columns:minmax(0,1fr) 80px 124px 156px 44px;gap:var(--s1) var(--s3)}
+  dialog.input{margin-top:auto;max-height:calc(100dvh - 32px)}
+  dialog .acts{grid-template-columns:1fr 1fr}
+  dialog .acts .btn:first-child{order:2}
+  .top h1{font-size:2.25rem}
+  .top .btn.main{width:280px}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s5)}
+  .steps li{border-top:1px solid var(--rule-strong);padding:var(--s3) 0}
+}
+/* 明細を1行に並べる形。文字を大きくして数字の欄が入らなくなったら、スマホの並びに戻す */
+@media screen and (min-width:720px) and (min-width:45em){
+  .lines .hd,.line{display:grid;grid-template-columns:minmax(0,1fr) 5rem 7.75rem 9.75rem 44px;gap:var(--s1) var(--s3)}
   .lines .hd{padding:var(--s2) var(--s3) 0;font-size:var(--fs-s);font-weight:700}
   .lines .hd span:nth-child(n+2){text-align:right}
   .line{padding:var(--s2) var(--s3);border-top:0;align-items:start}
@@ -282,13 +292,6 @@ dialog.input{margin-top:52px;max-height:calc(100dvh - 68px)}/* スマホは帯�
   .line .f label,.line .amt>span:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .line .amt{grid-column:4;grid-row:1;justify-content:end;min-height:48px;align-items:center}
   .line .del{grid-column:5;grid-row:1;margin:2px 0 0}
-  dialog.input{margin-top:auto;max-height:calc(100dvh - 32px)}
-  dialog .acts{grid-template-columns:1fr 1fr}
-  dialog .acts .btn:first-child{order:2}
-  .top h1{font-size:2.25rem}
-  .top .btn.main{width:280px}
-  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s5)}
-  .steps li{border-top:1px solid var(--rule-strong);padding:var(--s3) 0}
 }
 /* 左右2列にするのは1000pxから。720〜999pxはナビだけ上に移り、中身は1列 */
 @media screen and (min-width:1000px){
@@ -301,6 +304,9 @@ dialog.input{margin-top:52px;max-height:calc(100dvh - 68px)}/* スマホは帯�
   .copy:nth-child(2){left:100px;top:44px}
   .copy:nth-child(3){top:88px}
   .nav .firm{display:block;font-weight:700;font-size:var(--fs-l);padding-bottom:10px;white-space:nowrap}
+}
+/* 見積の右に合計を置く形。文字を大きくしたときは、明細の幅を残すために下の帯へ戻す */
+@media screen and (min-width:1000px) and (min-width:62.5em){
   .sum-bar,.phone-total{display:none}
   .has-sum main{padding-bottom:var(--s7)}
   .form{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:var(--s5);align-items:start}
