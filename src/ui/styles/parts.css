@@ -264,8 +264,8 @@ dialog.input{margin-top:52px;max-height:calc(100dvh - 68px)}/* スマホは帯�
 /* PC */
 @media screen and (min-width:720px){
   .band{padding:0 var(--s5)}
-  .nav{position:static;display:flex;align-items:end;gap:var(--s6);padding:0 var(--s5);background:var(--mat);border:0;color:#fff}
-  .nav ul{display:flex;gap:var(--s1)}
+  .nav{position:static;display:flex;flex-wrap:wrap;align-items:end;gap:0 var(--s6);padding:0 var(--s5);background:var(--mat);border:0;color:#fff}
+  .nav ul{display:flex;flex-wrap:wrap;gap:var(--s1)}
   .nav li a{flex-direction:row;gap:var(--s2);min-height:48px;padding:0 var(--s4);border:0;color:#fff;font-size:var(--fs-m);border-radius:var(--r-btn) var(--r-btn) 0 0;white-space:nowrap}
   .nav li a:hover{background:var(--mat-hover)}
   .nav li a[aria-current]{background:var(--desk);color:var(--ink)}

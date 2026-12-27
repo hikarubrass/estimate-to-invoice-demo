@@ -356,6 +356,15 @@ describe('U14 U01 文字の大きさと画面の幅', () => {
     expect(found.join('\n')).toBe('');
   });
 
+  test('U14 上のナビと2列の画面が、並びの変わる幅でもはみ出さない', async () => {
+    const stored = await dataWith(9_999_999, 99);
+    const page = await openPage('/jobs/j5', { width: 720, stored });
+    const combinations = [720, 1000, 1100].flatMap((width) =>
+      [175, 200].map((percent) => ({ width, percent })),
+    );
+    expect((await findAt(page, outsiders, null, combinations)).join('\n')).toBe('');
+  });
+
   test('U14 文字の設定を大きくして、前より小さくなる文字がなく、200%では下限以上', async () => {
     const large = await dataWith(9_999_999, 99);
     const targets: [path: string, selector: string, floor: number, stored?: string][] = [
