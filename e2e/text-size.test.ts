@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import type { AppData } from '../src/domain/types';
 import { openPage, press, readStored, setTextSize } from './browser';
 
-const WIDTHS = [320, 390, 430, 768, 1280];
+const WIDTHS = [320, 360, 390, 430, 768, 1280];
 const PERCENTS = [100, 125, 150, 200];
 const COMBINATIONS = WIDTHS.flatMap((width) => PERCENTS.map((percent) => ({ width, percent })));
 
