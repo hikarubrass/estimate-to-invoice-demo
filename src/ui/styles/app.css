@@ -37,6 +37,8 @@ dialog form>p{margin-bottom:var(--s3)}
   .head h1{font-size:max(1.1rem,min(var(--fs-xl),12vw))}
   dialog h2{font-size:max(1rem,min(var(--fs-l),10vw))}
   .late-tag{font-size:max(.7rem,min(var(--fs-s),7vw))}
+  /* 日付の「日」と、選ぶ前の言葉まで見せる */
+  dialog input,dialog select{font-size:max(.7rem,min(var(--fs-m),7vw))}
   .nav li a{font-size:max(.625rem,min(var(--fs-s),6.4vw))}
   .next-do .big{font-size:max(1rem,min(var(--fs-2xl),10vw))}
   .next-do .big.large{font-size:max(.7rem,min(var(--fs-2xl),8.75vw))}

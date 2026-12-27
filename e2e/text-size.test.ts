@@ -310,6 +310,29 @@ describe('U14 U01 文字の大きさと画面の幅', () => {
     expect(found.join('\n')).toBe('');
   });
 
+  test('U14 窓の日付・時刻と、選ぶ前の言葉が切れない', async () => {
+    const page = await openPage('/jobs/j13', { width: 320 });
+    await press(page, '予定を決める');
+    /** 欄の中の文字の幅を同じ書体で測る。日付と時刻には、右の印の分も足す。 */
+    const cut = () => {
+      const fields = document.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+        'dialog input, dialog select',
+      );
+      return [...fields].flatMap((field) => {
+        const style = getComputedStyle(field);
+        const pen = document.createElement('canvas').getContext('2d')!;
+        pen.font = style.font;
+        const isSelect = field instanceof HTMLSelectElement;
+        const text = isSelect ? field.selectedOptions[0]!.text : field.value.replaceAll('-', '/');
+        const mark = isSelect ? 0 : parseFloat(style.fontSize) + 4;
+        const room =
+          field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        return pen.measureText(text).width + mark > room ? [text] : [];
+      });
+    };
+    expect((await findAt(page, cut, null)).join('\n')).toBe('');
+  });
+
   test('U14 進み具合の丸から、日付が出ない', async () => {
     const found: string[] = [];
     const outside = () =>
