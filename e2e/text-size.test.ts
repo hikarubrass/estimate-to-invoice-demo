@@ -215,6 +215,29 @@ describe('U14 U01 文字の大きさと画面の幅', () => {
     expect(found.join('\n')).toBe('');
   });
 
+  test('U14 進み具合の丸から、日付が出ない', async () => {
+    const found: string[] = [];
+    const outside = () =>
+      [...document.querySelectorAll('.stamps .s')].flatMap((stamp) => {
+        const circle = stamp.getBoundingClientRect();
+        const range = document.createRange();
+        return [...stamp.querySelectorAll('span')].flatMap((part) => {
+          range.selectNodeContents(part);
+          const text = range.getBoundingClientRect();
+          // 文字の上下には、書体が持つ空きがある。見える高さは文字の大きさの8割ほど。
+          const height = parseFloat(getComputedStyle(part).fontSize) * 0.8;
+          const middle = Math.abs(text.top + text.height / 2 - circle.top - circle.height / 2);
+          const reach = Math.hypot(text.width / 2, middle + height / 2);
+          return reach > circle.width / 2 ? [`${part.textContent}`] : [];
+        });
+      });
+    for (const path of ['/jobs/j1', '/jobs/j5']) {
+      const page = await openPage(path, { width: 320 });
+      found.push(...(await findAt(page, outside, null)));
+    }
+    expect(found.join('\n')).toBe('');
+  });
+
   test('U14 文字の設定を大きくして、前より小さくなる文字がなく、200%では下限以上', async () => {
     const large = await dataWith(9_999_999, 99);
     const targets: [path: string, selector: string, floor: number, stored?: string][] = [
