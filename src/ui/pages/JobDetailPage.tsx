@@ -20,7 +20,7 @@ import { Stamps } from '../parts/Marks';
 import { Note } from '../parts/Note';
 import { PageHead } from '../parts/Page';
 import { Slip } from '../parts/Slip';
-import { TotalList, Yen, isLongAmount } from '../parts/Yen';
+import { TotalList, Yen, amountClassOf } from '../parts/Yen';
 import {
   CompletionDialog,
   DeleteDialog,
@@ -159,7 +159,7 @@ function JobDetail({ job }: { job: Job }) {
           {action ? (
             <section className="next-do">
               <h2>次にすること</h2>
-              <p className={isLongAmount(totals.total) ? 'big long' : 'big'}>
+              <p className={`big ${amountClassOf(totals.total) ?? ''}`.trim()}>
                 <Yen amount={totals.total} />
               </p>
               <p>{hintOf(action, job, today)}</p>

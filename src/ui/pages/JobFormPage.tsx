@@ -30,7 +30,7 @@ import { Icon } from '../parts/Icon';
 import { Note } from '../parts/Note';
 import { PageHead } from '../parts/Page';
 import { Slip } from '../parts/Slip';
-import { TotalList, Yen, isLongAmount } from '../parts/Yen';
+import { TotalList, Yen, amountClassOf } from '../parts/Yen';
 import { NotFoundPage } from './NotFoundPage';
 
 const ANNOUNCE_TOTAL_AFTER_MS = 1_000;
@@ -274,7 +274,7 @@ function JobForm({ job }: { job: Job | undefined }) {
           </aside>
         </div>
         <div className="sum-bar">
-          <p className={isLongAmount(totals.total) ? 'long' : undefined}>
+          <p className={amountClassOf(totals.total)}>
             合計
             <Yen amount={totals.total} />
           </p>

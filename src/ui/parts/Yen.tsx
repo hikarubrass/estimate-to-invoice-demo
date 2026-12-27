@@ -4,9 +4,10 @@ export function Yen({ amount }: { amount: number }) {
   return <span className="num">{formatYen(amount)}</span>;
 }
 
-/** 100億円以上は、せまい画面に収まるように1段小さくする。 */
-export function isLongAmount(amount: number): boolean {
-  return amount >= 10_000_000_000;
+/** 桁の多い金額が、せまい画面に収まるようにする。100億円以上は1段小さくする。 */
+export function amountClassOf(amount: number): 'large' | 'large long' | undefined {
+  if (amount >= 10_000_000_000) return 'large long';
+  return amount >= 1_000_000_000 ? 'large' : undefined;
 }
 
 export function TotalList({
@@ -17,7 +18,7 @@ export function TotalList({
   subtotalLabel?: string;
 }) {
   return (
-    <dl className={isLongAmount(totals.total) ? 'total long' : 'total'}>
+    <dl className={`total ${amountClassOf(totals.total) ?? ''}`.trim()}>
       <dt>{subtotalLabel}</dt>
       <dd>
         <Yen amount={totals.subtotal} />

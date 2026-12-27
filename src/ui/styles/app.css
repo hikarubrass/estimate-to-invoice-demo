@@ -33,6 +33,16 @@ dialog form>p{margin-bottom:var(--s3)}
 @media screen and (max-width:719px){
   .top h1{font-size:min(var(--fs-2xl),10vw)}
   .stamps .l,.stamps .s{font-size:min(var(--fs-s),4.2vw)}
+  /* 上限は、幅320pxでも100%の大きさより大きくする。下限は文字の設定に付いて大きくなる */
+  .sum-bar p .num{font-size:max(.8125rem,min(var(--fs-xl),8vw))}
+  .sum-bar p.long .num{font-size:max(.7rem,min(var(--fs-l),7vw))}
+}
+/* 保存の帯が2段になる幅では、最後の内容とフォーカスした欄が隠れない余白をとる */
+@media screen and (max-width:18.5em){
+  html:has(.has-sum){--bar-room:calc(118px + 4.4rem)}
+}
+@media screen and (max-width:23em){
+  html:has(.sum-bar .large){--bar-room:calc(118px + 4.4rem)}
 }
 /* 早見の4つが1行に入らないときは、2列にする */
 @media screen and (max-width:999px){
