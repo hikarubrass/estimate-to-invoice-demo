@@ -157,7 +157,6 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--ai);outline-offs
 
 /* 合計（内訳） */
 .total{display:grid;grid-template-columns:auto 1fr;gap:var(--s1) 0}
-.total dt{word-break:keep-all;overflow-wrap:normal}
 .total dd{text-align:right}
 .total .g{padding-top:var(--s2);margin-top:var(--s1);border-top:3px double currentColor;font-weight:700}
 .total dt.g{display:flex;align-items:center;padding-right:var(--s3)}
@@ -235,7 +234,6 @@ dialog.input{margin-top:52px;max-height:calc(100dvh - 68px)}/* スマホは帯�
 .sheet .to{font-size:var(--fs-l);font-weight:700;border-bottom:1px solid #000}
 .sheet .addr,.sheet .meta,.sheet .from{font-size:var(--fs-s)}
 .sheet .meta{display:grid;grid-template-columns:auto 1fr;gap:0 var(--s3);margin:var(--s3) 0}
-.sheet .meta dt{white-space:nowrap}
 .sheet .meta dd{text-align:right}
 .sheet .from{margin-bottom:var(--s4)}
 .sheet .from b{display:block;font-size:var(--fs-m)}

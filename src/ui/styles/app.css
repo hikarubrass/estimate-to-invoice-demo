@@ -85,12 +85,17 @@ dialog form>p{margin-bottom:var(--s3)}
   .total.large dt.g{padding-right:0}
   .total.large dd.g{margin-top:0;padding-top:0;border-top:0}
 }
+/* 印刷の列の幅は px のままなので、折り返さない指定を印刷に効かせると紙の外に出る */
 @media screen{
+  .sheet .meta dt{white-space:nowrap}
+  .total dt{word-break:keep-all;overflow-wrap:normal}
   .sheet .total{width:min(100%,20rem)}
   .sheet .parties{--facts:max(270px,16.875rem)}
 }
 
 @media print{
+  /* 文字200%でも、番号と日付が紙に収まる幅。193%までは270pxのまま */
+  .sheet .parties{--facts:max(270px,8.75rem)}
   /* 合計欄だけが次のページに送られると、中身のない表に見える。最後の明細も一緒に送る */
   .sheet .item:nth-last-child(2){break-after:avoid}
   .skip,.notices,.vh,.head .btn,.sum-bar{display:none}

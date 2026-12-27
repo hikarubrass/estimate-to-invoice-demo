@@ -356,6 +356,18 @@ describe('U14 U01 文字の大きさと画面の幅', () => {
     expect(found.join('\n')).toBe('');
   });
 
+  test.each([100, 150, 200])('U14 U03 文字が%iパーセントのまま印刷しても、書類が紙に収まる', async (percent) => {
+    const found: string[] = [];
+    for (const path of SHEET_PATHS) {
+      // A4 から左右の余白 15mm を引いた幅
+      const page = await openPage(path, { width: 680 });
+      await page.emulateMedia({ media: 'print' });
+      await setTextSize(page, percent);
+      found.push(...(await page.evaluate(outsiders)).map((text) => `${path} ${text}`));
+    }
+    expect(found.join('\n')).toBe('');
+  });
+
   test('U14 上のナビと2列の画面が、並びの変わる幅でもはみ出さない', async () => {
     const stored = await dataWith(9_999_999, 99);
     const page = await openPage('/jobs/j5', { width: 720, stored });
