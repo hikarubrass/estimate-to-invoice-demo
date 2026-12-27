@@ -65,7 +65,7 @@ dialog form>p{margin-bottom:var(--s3)}
   .peek{grid-template-columns:repeat(auto-fit,minmax(clamp(25% - 1px,(17rem - 100%)*999,50% - 1px),1fr));gap:1px;background:var(--rule-strong)}
   .peek li{border:0;background:var(--paper)}
 }
-/* 文字の大きさに比べて画面がせまいとき（幅320pxなら116%から）は、横に並べず積む */
+/* 文字の大きさに比べて画面がせまいとき（幅320pxなら約108%から）は、横に並べず積む */
 @media screen and (max-width:18.5em){
   .line{grid-template-columns:minmax(0,1fr)}
   .line .del{justify-self:end}
