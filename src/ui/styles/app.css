@@ -96,6 +96,8 @@ dialog form>p{margin-bottom:var(--s3)}
 @media print{
   /* 文字200%でも、番号と日付が紙に収まる幅。193%までは270pxのまま */
   .sheet .parties{--facts:max(270px,8.75rem)}
+  /* 大きい金額でも、合計が紙に収まる幅。文字100%では320pxのまま */
+  .sheet .total{width:min(100%,20rem)}
   /* 合計欄だけが次のページに送られると、中身のない表に見える。最後の明細も一緒に送る */
   .sheet .item:nth-last-child(2){break-after:avoid}
   .skip,.notices,.vh,.head .btn,.sum-bar{display:none}

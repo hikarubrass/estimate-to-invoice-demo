@@ -356,14 +356,18 @@ describe('U14 U01 文字の大きさと画面の幅', () => {
     expect(found.join('\n')).toBe('');
   });
 
-  test.each([100, 150, 200])('U14 U03 文字が%iパーセントのまま印刷しても、書類が紙に収まる', async (percent) => {
+  test.each([100, 125, 150, 200])('U14 U03 文字が%iパーセントのまま印刷しても、書類が紙に収まる', async (percent) => {
     const found: string[] = [];
+    const amounts: [label: string, stored?: string][] = [['見本']];
+    for (const [label, ...amount] of AMOUNTS) amounts.push([label, await dataWith(...amount)]);
     for (const path of SHEET_PATHS) {
-      // A4 から左右の余白 15mm を引いた幅
-      const page = await openPage(path, { width: 680 });
-      await page.emulateMedia({ media: 'print' });
-      await setTextSize(page, percent);
-      found.push(...(await page.evaluate(outsiders)).map((text) => `${path} ${text}`));
+      for (const [label, stored] of amounts) {
+        // A4 から左右の余白 15mm を引いた幅
+        const page = await openPage(path, { width: 680, stored });
+        await page.emulateMedia({ media: 'print' });
+        await setTextSize(page, percent);
+        found.push(...(await page.evaluate(outsiders)).map((text) => `${path} ${label} ${text}`));
+      }
     }
     expect(found.join('\n')).toBe('');
   });
