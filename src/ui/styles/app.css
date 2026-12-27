@@ -34,6 +34,10 @@ dialog form>p{margin-bottom:var(--s3)}
   .top h1{font-size:min(var(--fs-2xl),10vw)}
   .stamps .l,.stamps .s,.stamps .n,.stamps .yr{font-size:min(var(--fs-s),4.2vw)}
   /* 上限は、幅320pxでも100%の大きさより大きくする。下限は文字の設定に付いて大きくなる */
+  .head h1{font-size:max(1.1rem,min(var(--fs-xl),12vw))}
+  dialog h2{font-size:max(1rem,min(var(--fs-l),10vw))}
+  .late-tag{font-size:max(.7rem,min(var(--fs-s),7vw))}
+  .nav li a{font-size:max(.625rem,min(var(--fs-s),6.4vw))}
   .next-do .big{font-size:max(1rem,min(var(--fs-2xl),10vw))}
   .next-do .big.large{font-size:max(.7rem,min(var(--fs-2xl),8.75vw))}
   .next-do .big.long{font-size:max(.7rem,min(var(--fs-xl),7vw))}

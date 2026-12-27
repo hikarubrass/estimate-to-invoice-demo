@@ -1,7 +1,7 @@
 import type { Page } from 'playwright-core';
 import { describe, expect, test } from 'vitest';
 import type { AppData } from '../src/domain/types';
-import { openPage, readStored, setTextSize } from './browser';
+import { openPage, press, readStored, setTextSize } from './browser';
 
 const WIDTHS = [320, 390, 430, 768, 1280];
 const PERCENTS = [100, 125, 150, 200];
@@ -29,6 +29,27 @@ const PATHS = [
   ...FORM_PATHS,
   ...SHEET_PATHS,
 ];
+const DIALOGS: [path: string, button: string][] = [
+  ['/jobs/j13', '予定を決める'],
+  ['/jobs/j8', '作業済みにする'],
+  ['/jobs/j5', '請求書を作る'],
+  ['/jobs/j4', '入金済みにする'],
+  ['/jobs/j1', '入金を取り消す'],
+  ['/jobs/j4', '請求を取り消す'],
+  ['/jobs/j5', '受注に戻す'],
+  ['/jobs/j13', '見積中に戻す'],
+  ['/jobs/j15', 'この案件を消す'],
+  ['/data', '最初の状態に戻す'],
+];
+
+/** 途中で折れてはいけない言葉 */
+const WORDS = [
+  ...['ホーム', '案件', '取引先', '予定', 'データ', '入口', '今週', '番号', '期限', '件名', '品名'],
+  ...['見積', '受注', '作業', '請求', '入金', '納品', '合計', '小計', '消費税', '金額', '状態', '書類'],
+  ...['保存', '登録', '編集', '追加', '移動', '印刷', '検索', '決める', '作る', '消す', '直す', '戻す'],
+  ...['取り消す', 'このまま', 'ありません', 'あります', 'しますか', '見つかりません', '期限切れ', 'います'],
+];
+
 /** 明細1行の合計を変えた見本。どの案件も同じ金額になる。 */
 async function dataWith(unitPrice: number, quantity: number, lines = 1): Promise<string> {
   const page = await openPage('/home');
@@ -111,6 +132,40 @@ function stacked(): string[] {
     range.selectNodeContents(node);
     const tops = [...range.getClientRects()].filter(({ width }) => width).map(({ top }) => top);
     if (new Set(tops).size >= text.length) found.push(`「${text}」`);
+  }
+  return found;
+}
+
+/** 途中で折れた言葉 */
+function brokenWords(words: string[]): string[] {
+  const found: string[] = [];
+  const range = document.createRange();
+  const linesOf = (node: Node, start: number, end: number) => {
+    range.setStart(node, start);
+    range.setEnd(node, end);
+    const boxes = [...range.getClientRects()].filter(({ width }) => width);
+    return new Set(boxes.map(({ top }) => Math.round(top))).size;
+  };
+  const selector =
+    'h1, h2, .btn, label, .link, .back, .nav a, .late-tag, .band, dt, dd, th, .weeks > *, ' +
+    '.filter button, .peek button, .stamps, .marks';
+  const texts = document.createTreeWalker(
+    document.querySelector('dialog[open]') ?? document.body,
+    NodeFilter.SHOW_TEXT,
+  );
+  while (texts.nextNode()) {
+    const node = texts.currentNode;
+    const text = node.textContent!;
+    const parent = node.parentElement!;
+    if (!parent.closest(selector) || parent.closest('.vh')) continue;
+    const name = parent.closest('.line label, .line .amt > span');
+    if (name && getComputedStyle(name).clipPath !== 'none') continue;
+    // 「2026年」のような数字も、単位まで1つの言葉とみなす。
+    for (const word of [...words, ...(text.match(/\d[\d,]*[年月日円件]?/g) ?? [])]) {
+      for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + 1)) {
+        if (linesOf(node, at, at + word.length) > 1) found.push(`「${text}」の「${word}」`);
+      }
+    }
   }
   return found;
 }
@@ -215,6 +270,46 @@ describe('U14 U01 文字の大きさと画面の幅', () => {
     expect(found.join('\n')).toBe('');
   });
 
+  test('U14 見出し・ボタン・項目名・ナビの言葉が、途中で折れない', async () => {
+    const found: string[] = [];
+    const large = await dataWith(9_999_999, 99);
+    const targets: [path: string, stored?: string][] = [
+      ...PATHS.map((path): [string] => [path]),
+      ...['/home', '/jobs/j5', ...FORM_PATHS].map((path): [string, string] => [path, large]),
+    ];
+    for (const [path, stored] of targets) {
+      const page = await openPage(path, { width: 320, stored });
+      found.push(...(await findAt(page, brokenWords, WORDS)).map((text) => `${path} ${text}`));
+      await page.close();
+    }
+    expect(found.join('\n')).toBe('');
+  });
+
+  test('U14 どの窓も、はみ出しと言葉の途中の折れがない', async () => {
+    const found: string[] = [];
+    const look = async (page: Page, name: string) => {
+      const results = [
+        ...(await findAt(page, outsiders, null)),
+        ...(await findAt(page, brokenWords, WORDS)),
+      ];
+      found.push(...results.map((text) => `${name} ${text}`));
+    };
+    for (const [path, button] of DIALOGS) {
+      const page = await openPage(path, { width: 320 });
+      await press(page, button);
+      await look(page, button);
+      await page.close();
+    }
+    const form = await openPage('/jobs/new', { width: 320 });
+    await press(form, '見積を保存');
+    await look(form, 'まちがいが出た見積');
+    await form.getByLabel(/^件名/).fill('書きかけ');
+    await form.getByRole('link', { name: 'ホーム' }).click();
+    await form.locator('dialog[open]').waitFor();
+    await look(form, '書きかけの確認');
+    expect(found.join('\n')).toBe('');
+  });
+
   test('U14 進み具合の丸から、日付が出ない', async () => {
     const found: string[] = [];
     const outside = () =>
@@ -252,6 +347,8 @@ describe('U14 U01 文字の大きさと画面の幅', () => {
       ['/home', '.row .y', 0.7],
       ['/jobs/j1/invoice', '.due .num', 0.7],
       ['/jobs/j1/invoice', '.item td', 0.7],
+      ['/home', '.late-tag', 0.7],
+      ['/home', '.nav a', 0.625],
     ];
     const sizeOf = (selector: string) =>
       parseFloat(getComputedStyle(document.querySelector(selector)!).fontSize);

@@ -210,7 +210,7 @@ dialog.input{margin-top:52px;max-height:calc(100dvh - 68px)}/* スマホは帯�
 /* 入口 */
 .top h1{font-size:var(--fs-2xl);line-height:1.35;margin-bottom:var(--s3)}
 .top .lead{margin-bottom:var(--s4)}
-.lead,.fine,.err,.note,.next-do p,dialog p,h1{word-break:auto-phrase}/* 言葉の途中で折り返さない。効かないブラウザでは普通の折り返し */
+.lead,.fine,.err,.note,.next-do p,dialog p,h1,h2,label,.btn,.link,.nav a,.late-tag{word-break:auto-phrase}/* 言葉の途中で折り返さない。効かないブラウザでは普通の折り返し */
 .top .btn.main{font-size:var(--fs-l);min-height:56px}
 .copies{position:relative;max-width:440px;height:218px;margin:var(--s5) 0}
 .copy{position:absolute;width:212px;height:150px;padding:0 var(--s3);background:var(--paper);border:1px solid var(--rule-strong);font-size:var(--fs-s)}
