@@ -35,7 +35,7 @@ dialog form>p{margin-bottom:var(--s3)}
   .stamps .l,.stamps .s,.stamps .n,.stamps .yr{font-size:min(var(--fs-s),4.2vw)}
   /* 上限は、幅320pxでも100%の大きさより大きくする。下限は文字の設定に付いて大きくなる */
   .head h1{font-size:max(1.1rem,min(var(--fs-xl),12vw))}
-  dialog h2{font-size:max(1rem,min(var(--fs-l),10vw))}
+  dialog h2{font-size:max(.85rem,min(var(--fs-l),9vw))}
   .late-tag{font-size:max(.7rem,min(var(--fs-s),7vw))}
   /* 日付の「日」と、選ぶ前の言葉まで見せる */
   dialog input,dialog select{font-size:max(.7rem,min(var(--fs-m),7vw))}
