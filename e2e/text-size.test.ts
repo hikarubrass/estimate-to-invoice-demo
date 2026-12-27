@@ -7,6 +7,28 @@ const WIDTHS = [320, 390, 430, 768, 1280];
 const PERCENTS = [100, 125, 150, 200];
 const COMBINATIONS = WIDTHS.flatMap((width) => PERCENTS.map((percent) => ({ width, percent })));
 
+const FORM_PATHS = ['/jobs/new', '/jobs/j15/edit'];
+const SHEET_PATHS = ['/jobs/j1/delivery', '/jobs/j1/invoice'];
+const PATHS = [
+  '/',
+  '/home',
+  '/customers',
+  '/customers/new',
+  '/customers/c1',
+  '/jobs',
+  '/jobs/j1',
+  '/jobs/j2',
+  '/jobs/j5',
+  '/jobs/j8',
+  '/jobs/j13',
+  '/jobs/j15',
+  '/jobs/j15/invoice',
+  '/schedule',
+  '/data',
+  '/unknown',
+  ...FORM_PATHS,
+  ...SHEET_PATHS,
+];
 /** 明細1行の合計を変えた見本。どの案件も同じ金額になる。 */
 async function dataWith(unitPrice: number, quantity: number, lines = 1): Promise<string> {
   const page = await openPage('/home');
@@ -40,6 +62,36 @@ async function findAt<Args>(
     await setTextSize(page, percent);
     const results = await page.evaluate(measure as (args: unknown) => string[], args);
     found.push(...results.map((result) => `幅${width}・${percent}%: ${result}`));
+  }
+  return found;
+}
+
+/** 画面・窓・枠からはみ出したもの */
+function outsiders(): string[] {
+  const found: string[] = [];
+  const root = document.documentElement;
+  if (root.scrollWidth > root.clientWidth) found.push(`画面が${root.scrollWidth - root.clientWidth}px`);
+  const dialog = document.querySelector('dialog[open]');
+  if (dialog && dialog.scrollWidth > dialog.clientWidth) found.push('窓');
+  const range = document.createRange();
+  const texts = document.createTreeWalker(dialog ?? document.body, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const text = texts.currentNode;
+    const parent = text.parentElement!;
+    if (!text.textContent!.trim() || parent.closest('.vh, .skip, select, textarea, .copies')) continue;
+    const name = parent.closest('.line label, .line .amt > span');
+    if (name && getComputedStyle(name).clipPath !== 'none') continue;
+    range.selectNodeContents(text);
+    const { right, left, width } = range.getBoundingClientRect();
+    if (!width) continue;
+    const frame = parent.closest(
+      '.btn, .link, td, th, .due, .next-do, .stamps li, .sheet, .slip, .note, .sum-bar, ' +
+        '.nav a, .weeks > *, .peek li, dialog, main',
+    );
+    const box = (frame ?? root).getBoundingClientRect();
+    if (right > Math.min(box.right, root.clientWidth) + 0.5 || left < box.left - 0.5) {
+      found.push(`「${text.textContent!.trim()}」`);
+    }
   }
   return found;
 }
@@ -111,5 +163,72 @@ describe('U14 U01 文字の大きさと画面の幅', () => {
       return found;
     };
     expect((await findAt(page, hidden, null)).join('\n')).toBe('');
+  });
+
+  test('U14 U01 見本のデータで、どの画面もはみ出さない', async () => {
+    const found: string[] = [];
+    for (const path of PATHS) {
+      const page = await openPage(path, { width: 320 });
+      found.push(...(await findAt(page, outsiders, null)).map((text) => `${path} ${text}`));
+      await page.close();
+    }
+    expect(found.join('\n')).toBe('');
+  });
+
+  test.each(AMOUNTS)('U14 U01 %sのとき、どの画面もはみ出さない', async (_, ...amount) => {
+    const stored = await dataWith(...amount);
+    const found: string[] = [];
+    for (const path of ['/home', '/jobs', '/jobs/j5', '/jobs/j15', ...FORM_PATHS, ...SHEET_PATHS]) {
+      const page = await openPage(path, { width: 320, stored });
+      found.push(...(await findAt(page, outsiders, null)).map((text) => `${path} ${text}`));
+      await page.close();
+    }
+    expect(found.join('\n')).toBe('');
+  });
+
+  test('U14 文字の設定を大きくして、前より小さくなる文字がなく、200%では下限以上', async () => {
+    const large = await dataWith(9_999_999, 99);
+    const targets: [path: string, selector: string, floor: number, stored?: string][] = [
+      ['/jobs/j5', '.next-do .big', 1],
+      ['/jobs/j5', '.next-do .big', 0.7, large],
+      ['/jobs/j15/edit', '.sum-bar .num', 0.8125],
+      ['/jobs/j15/edit', '.phone-total dd.g', 0.8125],
+      ['/jobs/j15/edit', '.phone-total dd', 0.7],
+      ['/jobs/j15/edit', '.line .amt .num', 0.7],
+      ['/jobs/j5', '.read .a', 0.7],
+      ['/home', '.cap .sum', 0.7],
+      ['/home', '.row .y', 0.7],
+      ['/jobs/j1/invoice', '.due .num', 0.7],
+      ['/jobs/j1/invoice', '.item td', 0.7],
+    ];
+    const sizeOf = (selector: string) =>
+      parseFloat(getComputedStyle(document.querySelector(selector)!).fontSize);
+    for (const [path, selector, floor, stored] of targets) {
+      const page = await openPage(path, { width: 320, stored });
+      for (const width of [320, 390, 430]) {
+        await page.setViewportSize({ width, height: 740 });
+        let last = 0;
+        for (const percent of PERCENTS) {
+          await setTextSize(page, percent);
+          const size = await page.evaluate(sizeOf, selector);
+          expect(size, `${selector} 幅${width}・${percent}%`).toBeGreaterThanOrEqual(last);
+          last = size;
+        }
+        expect(last, `${selector} 幅${width}`).toBeGreaterThanOrEqual(floor * 32 - 0.01);
+      }
+      await page.close();
+    }
+  });
+
+  test('U14 合計が、小計より小さく見えない', async () => {
+    const smaller = () =>
+      [...document.querySelectorAll('.total')].flatMap((list) => {
+        const [subtotal, tax, total] = [...list.querySelectorAll('dd')].map((amount) =>
+          parseFloat(getComputedStyle(amount).fontSize),
+        );
+        return total! < Math.max(subtotal!, tax!) ? [`${total}px`] : [];
+      });
+    const page = await openPage('/jobs/j15/edit', { width: 320 });
+    expect((await findAt(page, smaller, null)).join('\n')).toBe('');
   });
 });

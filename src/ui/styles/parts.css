@@ -54,7 +54,7 @@ main{display:block;max-width:1160px;margin:0 auto;padding:var(--s4) var(--s4) ca
 .slip{background:var(--paper);border:1px solid var(--rule-strong);border-radius:var(--r-paper);margin-bottom:var(--s4)}
 .slip>h2,.slip>.cap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 var(--s3);padding:var(--s2) var(--s3);background:var(--cell);border-bottom:1px solid var(--rule-strong);font-size:var(--fs-m);line-height:1.5}
 .cap h2{font-size:var(--fs-m);line-height:1.5}
-.cap p{display:flex;align-items:baseline;gap:var(--s3);margin-left:auto}
+.cap p{display:flex;flex-wrap:wrap;justify-content:end;align-items:baseline;gap:0 var(--s3);margin-left:auto}
 .cap .num{font-weight:700}
 .cap .sum{font-size:var(--fs-l)}
 .slip .pad{padding:var(--s3)}
@@ -257,6 +257,7 @@ dialog.input{margin-top:52px;max-height:calc(100dvh - 68px)}/* スマホは帯�
   .sheet .cols th{background:none;text-align:right}
   .sheet .cols th:first-child,.sheet .item td:first-child{grid-column:1/-1;text-align:left;padding-bottom:0}
   .sheet .sample,.sheet .sample th,.sheet .last,.sheet .last td{display:block}
+  .sheet .sample th{white-space:normal}
 }
 /* PC */
 @media screen and (min-width:720px){
@@ -298,8 +299,6 @@ dialog.input{margin-top:52px;max-height:calc(100dvh - 68px)}/* スマホは帯�
 /* 左右2列にするのは1000pxから。720〜999pxはナビだけ上に移り、中身は1列 */
 @media screen and (min-width:1000px){
   .peek{display:none}
-  .home{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:var(--s5)}
-  .detail{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:0 var(--s5);align-items:start}
   .top .hero{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:var(--s7);align-items:center;margin:var(--s5) 0 var(--s6)}
   .copies{height:260px;margin:0}
   .copy{width:240px;height:170px}
@@ -307,11 +306,17 @@ dialog.input{margin-top:52px;max-height:calc(100dvh - 68px)}/* スマホは帯�
   .copy:nth-child(3){top:88px}
   .nav .firm{display:block;font-weight:700;font-size:var(--fs-l);padding-bottom:10px;white-space:nowrap}
 }
+/* ホームと案件の詳細の2列。金額が片側に入る大きさまで */
+@media screen and (min-width:1000px) and (min-width:35em){
+  .home{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:var(--s5)}
+  .detail{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:0 var(--s5);align-items:start}
+}
 /* 見積の右に合計を置く形。文字を大きくしたときは、明細の幅を残すために下の帯へ戻す */
 @media screen and (min-width:1000px) and (min-width:62.5em){
   .sum-bar,.phone-total{display:none}
   .has-sum main{padding-bottom:var(--s7)}
   .form{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:var(--s5);align-items:start}
+  .form:has(.side .large){grid-template-columns:minmax(0,1fr) max(300px,18.75rem)}
   .side{display:block;position:sticky;top:var(--s5)}
 }
 @media screen and (min-width:1100px){

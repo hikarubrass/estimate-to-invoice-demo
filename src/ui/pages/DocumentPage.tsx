@@ -7,7 +7,7 @@ import { deliveryNo } from '../../domain/numbering';
 import type { BillTo, Job } from '../../domain/types';
 import { useApp } from '../context';
 import { BackLink, Notices, PageHead, usePageHeading } from '../parts/Page';
-import { TotalList, Yen } from '../parts/Yen';
+import { TotalList, Yen, amountClassOf } from '../parts/Yen';
 import { NotFoundPage } from './NotFoundPage';
 
 type DocumentKind = 'delivery' | 'invoice';
@@ -115,7 +115,7 @@ function SheetPage({ job, kind, sheet }: { job: Job; kind: DocumentKind; sheet: 
             </div>
           </div>
           <p>件名: {job.title}</p>
-          <p className="due">
+          <p className={`due ${amountClassOf(totals.total) ?? ''}`.trim()}>
             <span>合計（税込）</span>
             <Yen amount={totals.total} />
           </p>
