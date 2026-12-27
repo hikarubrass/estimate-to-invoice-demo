@@ -63,8 +63,10 @@ dialog form>p{margin-bottom:var(--s3)}
 @media screen and (max-width:18.5em){
   .line{grid-template-columns:minmax(0,1fr)}
   .line .del{justify-self:end}
+  .weeks .btn{padding-inline:var(--s1)}
   .next-do{padding-inline:var(--s2)}
   .sheet .due{padding-inline:var(--s1)}
+  .sheet .meta{grid-template-columns:minmax(0,1fr)}
   .read li,.total{grid-template-columns:minmax(0,1fr)}
   .read .a{grid-area:auto;justify-self:end}
   .total dt.g{padding-right:0}
@@ -79,6 +81,7 @@ dialog form>p{margin-bottom:var(--s3)}
 }
 @media screen{
   .sheet .total{width:min(100%,20rem)}
+  .sheet .parties{--facts:max(270px,16.875rem)}
 }
 
 @media print{

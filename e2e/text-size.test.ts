@@ -96,6 +96,25 @@ function outsiders(): string[] {
   return found;
 }
 
+/** 1文字ずつ縦に並んだもの */
+function stacked(): string[] {
+  const found: string[] = [];
+  const range = document.createRange();
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const node = texts.currentNode;
+    const parent = node.parentElement!;
+    const text = node.textContent!.trim();
+    if (text.length < 2 || parent.closest('.vh')) continue;
+    const name = parent.closest('.line label, .line .amt > span');
+    if (name && getComputedStyle(name).clipPath !== 'none') continue;
+    range.selectNodeContents(node);
+    const tops = [...range.getClientRects()].filter(({ width }) => width).map(({ top }) => top);
+    if (new Set(tops).size >= text.length) found.push(`「${text}」`);
+  }
+  return found;
+}
+
 describe('U14 U01 文字の大きさと画面の幅', () => {
   test('U14 単価・数量の欄の数字が切れない', async () => {
     const page = await openPage('/jobs/new', { width: 320 });
@@ -181,6 +200,16 @@ describe('U14 U01 文字の大きさと画面の幅', () => {
     for (const path of ['/home', '/jobs', '/jobs/j5', '/jobs/j15', ...FORM_PATHS, ...SHEET_PATHS]) {
       const page = await openPage(path, { width: 320, stored });
       found.push(...(await findAt(page, outsiders, null)).map((text) => `${path} ${text}`));
+      await page.close();
+    }
+    expect(found.join('\n')).toBe('');
+  });
+
+  test('U14 番号・日付・小計などが、1文字ずつ縦に並ばない', async () => {
+    const found: string[] = [];
+    for (const path of PATHS) {
+      const page = await openPage(path, { width: 320 });
+      found.push(...(await findAt(page, stacked, null)).map((text) => `${path} ${text}`));
       await page.close();
     }
     expect(found.join('\n')).toBe('');

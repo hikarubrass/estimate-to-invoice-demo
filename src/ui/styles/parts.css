@@ -16,7 +16,7 @@ svg{display:block;flex:none}
 
 /* 制作サンプルの帯 */
 .band{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);min-height:44px;padding:0 var(--s4);background:var(--mat);color:#fff;font-size:var(--fs-s)}
-.band a{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--s1);color:#fff}
+.band a{display:inline-flex;flex:none;align-items:center;min-height:44px;padding:0 var(--s1);color:#fff}
 .band :focus-visible{outline-color:#fff;outline-offset:-3px}
 
 /* ナビ: スマホは下、PCは上の見出しタブ */
@@ -157,6 +157,7 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--ai);outline-offs
 
 /* 合計（内訳） */
 .total{display:grid;grid-template-columns:auto 1fr;gap:var(--s1) 0}
+.total dt{word-break:keep-all;overflow-wrap:normal}
 .total dd{text-align:right}
 .total .g{padding-top:var(--s2);margin-top:var(--s1);border-top:3px double currentColor;font-weight:700}
 .total dt.g{display:flex;align-items:center;padding-right:var(--s3)}
@@ -234,6 +235,7 @@ dialog.input{margin-top:52px;max-height:calc(100dvh - 68px)}/* スマホは帯�
 .sheet .to{font-size:var(--fs-l);font-weight:700;border-bottom:1px solid #000}
 .sheet .addr,.sheet .meta,.sheet .from{font-size:var(--fs-s)}
 .sheet .meta{display:grid;grid-template-columns:auto 1fr;gap:0 var(--s3);margin:var(--s3) 0}
+.sheet .meta dt{white-space:nowrap}
 .sheet .meta dd{text-align:right}
 .sheet .from{margin-bottom:var(--s4)}
 .sheet .from b{display:block;font-size:var(--fs-m)}
@@ -326,7 +328,9 @@ dialog.input{margin-top:52px;max-height:calc(100dvh - 68px)}/* スマホは帯�
 /* A4 の並び。印刷と、広い画面で同じ */
 @media print,screen and (min-width:720px){
   .sheet .cols th:first-child{width:50%}
-  .sheet .parties{display:grid;grid-template-columns:1fr 270px;gap:var(--s3) var(--s6);margin-bottom:var(--s4)}
+}
+@media print,screen and (min-width:720px) and (min-width:45em){
+  .sheet .parties{display:grid;grid-template-columns:1fr var(--facts,270px);gap:var(--s3) var(--s6);margin-bottom:var(--s4)}
   .sheet .to-box{grid-column:1;grid-row:1/3}
   .sheet .meta{grid-column:2;margin:0}
   .sheet .from{grid-column:2;margin:0}
