@@ -377,6 +377,14 @@ describe('U14 U01 文字の大きさと画面の幅', () => {
     expect((await findAt(page, outsiders, null, combinations)).join('\n')).toBe('');
   });
 
+  test('U14 U01 書類を左右に並べ始める幅の前後で、はみ出さない', async () => {
+    const combinations = [1100, 1143, 1144].flatMap((width) =>
+      PERCENTS.map((percent) => ({ width, percent })),
+    );
+    const page = await openPage('/jobs/j1/invoice', { width: 1100 });
+    expect((await findAt(page, outsiders, null, combinations)).join('\n')).toBe('');
+  });
+
   test('U14 文字の設定を大きくして、前より小さくなる文字がなく、200%では下限以上', async () => {
     const large = await dataWith(9_999_999, 99);
     const targets: [path: string, selector: string, floor: number, stored?: string][] = [
